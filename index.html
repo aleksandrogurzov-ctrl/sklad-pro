@@ -9,7 +9,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon.svg">
-<title>СкладПро — Учет склада и отгрузок</title>
+<title>СкладПро v3 — Учет, сборка и контрагенты</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -24,6 +24,8 @@
     --warning-bg: #fef3c7;
     --danger: #dc2626;
     --danger-bg: #fee2e2;
+    --purple: #7c3aed;
+    --purple-bg: #ede9fe;
     --radius: 12px;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
@@ -79,15 +81,23 @@
   .item-sku { font-size: 11px; font-weight: 700; color: var(--primary); background: #eff6ff; padding: 2px 7px; border-radius: 6px; }
   .item-cat { font-size: 11px; color: var(--muted); }
   .item-name { font-size: 15px; font-weight: 700; margin-top: 4px; line-height: 1.3; }
-  .item-meta { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 12px; }
+  .item-meta { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px; }
   
+  .bom-preview {
+    background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 8px 10px;
+    font-size: 12px; color: #334155;
+  }
+  .bom-preview b { color: #0f172a; }
+
   .badge { padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; white-space: nowrap; }
   .badge-ok { background: var(--success-bg); color: var(--success); }
   .badge-warn { background: var(--warning-bg); color: var(--warning); }
   .badge-crit { background: var(--danger-bg); color: var(--danger); }
+  .badge-purple { background: var(--purple-bg); color: var(--purple); }
+  .badge-blue { background: #dbeafe; color: #1e40af; }
 
   .item-bottom {
-    display: flex; justify-content: space-between; align-items: center;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
     padding-top: 10px; border-top: 1px solid var(--border);
   }
   .stock-box { display: flex; align-items: baseline; gap: 6px; }
@@ -95,14 +105,17 @@
   .stock-unit { font-size: 13px; color: var(--muted); }
   .stock-min { font-size: 11px; color: var(--muted); }
 
-  .action-btns { display: flex; gap: 8px; }
+  .action-btns { display: flex; gap: 6px; flex-wrap: wrap; }
   .btn-op {
-    padding: 9px 14px; border-radius: 8px; border: none; font-size: 13px; font-weight: 700; cursor: pointer;
+    padding: 8px 11px; border-radius: 8px; border: none; font-size: 12px; font-weight: 700; cursor: pointer;
   }
   .btn-op:active { opacity: 0.75; transform: scale(0.98); }
   .btn-in { background: var(--success-bg); color: var(--success); }
   .btn-out { background: var(--warning-bg); color: var(--warning); }
+  .btn-build { background: var(--purple-bg); color: var(--purple); }
   .btn-ship { background: #dbeafe; color: #1e40af; }
+  .btn-edit { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+  .btn-del { background: var(--danger-bg); color: var(--danger); }
 
   .log-card {
     background: var(--card); padding: 12px; border-radius: 10px; border: 1px solid var(--border);
@@ -118,7 +131,7 @@
     padding: 8px 0; z-index: 50;
   }
   .nav-btn {
-    background: none; border: none; color: var(--muted); font-size: 11px; font-weight: 700;
+    background: none; border: none; color: var(--muted); font-size: 10px; font-weight: 700;
     display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; flex: 1;
   }
   .nav-btn.active { color: var(--primary); }
@@ -132,22 +145,28 @@
 
   .modal-backdrop {
     position: fixed; inset: 0; background: rgba(15,23,42,0.55); display: none;
-    align-items: center; justify-content: center; padding: 16px; z-index: 100;
+    align-items: center; justify-content: center; padding: 14px; z-index: 100;
   }
   .modal-backdrop.open { display: flex; }
   .modal {
-    background: var(--card); border-radius: 16px; width: 100%; max-width: 440px;
-    padding: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto;
+    background: var(--card); border-radius: 16px; width: 100%; max-width: 480px;
+    padding: 18px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto;
   }
-  .modal h3 { font-size: 17px; margin-bottom: 14px; }
-  .form-group { margin-bottom: 12px; }
+  .modal h3 { font-size: 17px; margin-bottom: 12px; }
+  .form-group { margin-bottom: 11px; }
   .form-group label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
-  .form-group input, .form-group select {
-    width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px;
+  .form-group input, .form-group select, .form-group textarea {
+    width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; background: #fff;
   }
-  .modal-actions { display: flex; gap: 8px; margin-top: 16px; }
+  .bom-editor {
+    background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 12px;
+  }
+  .bom-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .bom-row select { flex: 1; padding: 7px; font-size: 13px; }
+  .bom-row input { width: 68px; padding: 7px; font-size: 13px; text-align: center; }
+  .modal-actions { display: flex; gap: 8px; margin-top: 14px; }
   .btn-primary { flex: 1; background: var(--primary); color: #fff; border: none; padding: 11px; border-radius: 8px; font-weight: 700; cursor: pointer; }
-  .btn-cancel { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 11px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+  .btn-cancel { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 11px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -155,7 +174,7 @@
 
 <header>
   <div>
-    <h1>СкладПро PWA</h1>
+    <h1>СкладПро v3</h1>
     <span id="storageStatus">Офлайн-режим готов</span>
   </div>
   <div class="header-btns">
@@ -179,7 +198,7 @@
       <div class="kpi-val warn" id="kpi-low">0</div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-label">Готово к отгрузке</div>
+      <div class="kpi-label">Изделия и компл.</div>
       <div class="kpi-val" id="kpi-ready">0</div>
     </div>
   </div>
@@ -187,12 +206,13 @@
   <!-- TAB 1: СКЛАД -->
   <div id="view-stock">
     <div class="controls">
-      <input type="text" class="search-input" id="searchInput" placeholder="Поиск по артикулу, названию или стеллажу...">
+      <input type="text" class="search-input" id="searchInput" placeholder="Поиск по артикулу, названию, стеллажу...">
       <div class="tabs-filter" id="catFilters">
         <button type="button" class="chip active" data-cat="Все">Все</button>
         <button type="button" class="chip" data-cat="Комплектующие">Комплектующие</button>
         <button type="button" class="chip" data-cat="Расходники">Расходники</button>
         <button type="button" class="chip" data-cat="Готовые изделия">Готовые изделия</button>
+        <button type="button" class="chip" data-cat="Комплекты">Комплекты</button>
         <button type="button" class="chip" data-cat="Дефицит">⚠️ Дефицит</button>
       </div>
     </div>
@@ -201,7 +221,7 @@
 
   <!-- TAB 2: ЖУРНАЛ -->
   <div id="view-log" class="hidden">
-    <h3 style="margin-bottom:12px; font-size:16px;">История операций</h3>
+    <h3 style="margin-bottom:12px; font-size:16px;">История операций и сборок</h3>
     <div class="item-list" id="logList"></div>
   </div>
 
@@ -213,14 +233,29 @@
     </div>
     <div class="item-list" id="shipList"></div>
   </div>
+
+  <!-- TAB 4: КОНТРАГЕНТЫ -->
+  <div id="view-partners" class="hidden">
+    <div class="controls">
+      <input type="text" class="search-input" id="partnerSearch" placeholder="Поиск по названию, контакту, телефону...">
+      <div class="tabs-filter" id="partnerFilters">
+        <button type="button" class="chip active" data-ptype="Все">Все</button>
+        <button type="button" class="chip" data-ptype="Поставщик">Поставщики</button>
+        <button type="button" class="chip" data-ptype="Подрядчик">Подрядчики</button>
+        <button type="button" class="chip" data-ptype="Заказчик">Заказчики</button>
+      </div>
+    </div>
+    <div class="item-list" id="partnerList"></div>
+  </div>
 </div>
 
 <button type="button" class="fab" id="fabAdd">+ Позиция</button>
 
 <nav class="bottom-nav">
-  <button type="button" class="nav-btn active" data-tab="stock"><span class="nav-icon">📦</span>Остатки</button>
+  <button type="button" class="nav-btn active" data-tab="stock"><span class="nav-icon">📦</span>Склад</button>
   <button type="button" class="nav-btn" data-tab="log"><span class="nav-icon">📋</span>Журнал</button>
   <button type="button" class="nav-btn" data-tab="ship"><span class="nav-icon">🚚</span>Отгрузки</button>
+  <button type="button" class="nav-btn" data-tab="partners"><span class="nav-icon">🤝</span>Контрагенты</button>
 </nav>
 
 <!-- MODAL: ОПЕРАЦИЯ ПРИХОД/РАСХОД -->
@@ -238,7 +273,11 @@
       <input type="number" id="opQty" min="1" value="1">
     </div>
     <div class="form-group">
-      <label>Документ / Контрагент / Примечание</label>
+      <label id="opPartnerLabel">Контрагент (Поставщик / Подрядчик / Заказчик)</label>
+      <select id="opPartnerSelect"></select>
+    </div>
+    <div class="form-group">
+      <label>Документ / Примечание</label>
       <input type="text" id="opNote" placeholder="Например: УПД №45 или На сборку">
     </div>
     <div class="modal-actions">
@@ -248,17 +287,48 @@
   </div>
 </div>
 
-<!-- MODAL: НОВАЯ ПОЗИЦИЯ -->
+<!-- MODAL: СБОРКА ИЗДЕЛИЯ / КОМПЛЕКТА -->
+<div class="modal-backdrop" id="buildModal">
+  <div class="modal">
+    <h3>⚙️ Сборка изделия / комплекта</h3>
+    <input type="hidden" id="buildSku">
+    <div class="form-group">
+      <label>Что собираем</label>
+      <input type="text" id="buildItemName" disabled>
+    </div>
+    <div class="form-group">
+      <label>Количество к сборке (шт. / компл.)</label>
+      <input type="number" id="buildQty" min="1" value="1">
+    </div>
+    <div class="form-group">
+      <label>Исполнитель / Подрядчик сборки</label>
+      <select id="buildContractorSelect"></select>
+    </div>
+    <div class="bom-editor">
+      <label style="font-size:12px; font-weight:700; color:#334155; display:block; margin-bottom:6px;">
+        Будет списано со склада:
+      </label>
+      <div id="buildSummaryList" style="font-size:12px; line-height:1.5;"></div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn-cancel" data-close="buildModal">Отмена</button>
+      <button type="button" class="btn-primary" style="background:var(--purple);" id="btnConfirmBuild">Собрать и списать</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: СОЗДАНИЕ / РЕДАКТИРОВАНИЕ ПОЗИЦИИ -->
 <div class="modal-backdrop" id="itemModal">
   <div class="modal">
-    <h3>Добавить позицию на склад</h3>
+    <h3 id="itemModalTitle">Новая позиция на склад</h3>
+    <input type="hidden" id="editOriginalSku">
     <div class="form-group">
       <label>Артикул (SKU)</label>
       <input type="text" id="newSku" placeholder="CMP-006">
     </div>
     <div class="form-group">
       <label>Наименование</label>
-      <input type="text" id="newName" placeholder="Название товара">
+      <input type="text" id="newName" placeholder="Название товара, изделия или комплекта">
     </div>
     <div class="form-group">
       <label>Категория</label>
@@ -266,11 +336,12 @@
         <option value="Комплектующие">Комплектующие</option>
         <option value="Расходники">Расходники</option>
         <option value="Готовые изделия">Готовые изделия</option>
+        <option value="Комплекты">Комплекты (из готовых изделий)</option>
       </select>
     </div>
     <div style="display:flex; gap:8px;">
       <div class="form-group" style="flex:1">
-        <label>Нач. остаток</label>
+        <label>Остаток</label>
         <input type="number" id="newQty" value="0" min="0">
       </div>
       <div class="form-group" style="flex:1">
@@ -292,6 +363,17 @@
         <input type="text" id="newLoc" placeholder="Стеллаж А-1">
       </div>
     </div>
+
+    <!-- Блок рецептуры (BOM) для Готовых изделий и Комплектов -->
+    <div class="bom-editor hidden" id="bomSection">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <label style="font-size:12px; font-weight:700; color:var(--purple);" id="bomSectionTitle">Состав (Комплектация):</label>
+        <button type="button" class="btn-op btn-build" id="btnAddBomRow">+ Компонент</button>
+      </div>
+      <div id="bomRowsContainer"></div>
+      <div style="font-size:11px; color:var(--muted); margin-top:4px;" id="bomCostHint"></div>
+    </div>
+
     <div class="modal-actions">
       <button type="button" class="btn-cancel" data-close="itemModal">Отмена</button>
       <button type="button" class="btn-primary" id="btnSaveItem">Сохранить</button>
@@ -305,14 +387,14 @@
     <h3>Новый заказ на отгрузку</h3>
     <div class="form-group">
       <label>Заказчик</label>
-      <input type="text" id="shipCust" placeholder="ООО «Восток-Тех»">
+      <select id="shipCustSelect"></select>
     </div>
     <div class="form-group">
-      <label>Изделие / Позиция</label>
+      <label>Изделие / Комплект</label>
       <select id="shipSkuSelect"></select>
     </div>
     <div class="form-group">
-      <label>Количество, шт.</label>
+      <label>Количество, шт. / компл.</label>
       <input type="number" id="shipQty" value="1" min="1">
     </div>
     <div class="form-group">
@@ -326,6 +408,38 @@
   </div>
 </div>
 
+<!-- MODAL: КОНТРАГЕНТ (СОЗДАНИЕ / РЕДАКТИРОВАНИЕ) -->
+<div class="modal-backdrop" id="partnerModal">
+  <div class="modal">
+    <h3 id="partnerModalTitle">Новый контрагент</h3>
+    <input type="hidden" id="editPartnerId">
+    <div class="form-group">
+      <label>Тип контрагента</label>
+      <select id="pType">
+        <option value="Поставщик">Поставщик (закупка комплектующих/расходников)</option>
+        <option value="Подрядчик">Подрядчик (сборка, пайка, логистика)</option>
+        <option value="Заказчик">Заказчик (покупатель готовых изделий)</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Наименование / ФИО</label>
+      <input type="text" id="pName" placeholder="ООО «ЭнергоСнаб» или ИП Иванов">
+    </div>
+    <div class="form-group">
+      <label>Контактное лицо и телефон / Telegram</label>
+      <input type="text" id="pContact" placeholder="+7 (999) 123-45-67, Алексей">
+    </div>
+    <div class="form-group">
+      <label>Специализация / Примечание</label>
+      <input type="text" id="pNote" placeholder="Аккумуляторы Li-Ion, доставка из Китая">
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn-cancel" data-close="partnerModal">Отмена</button>
+      <button type="button" class="btn-primary" id="btnSavePartner">Сохранить</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL: EXCEL / БЭКАП -->
 <div class="modal-backdrop" id="backupModal">
   <div class="modal">
@@ -334,8 +448,9 @@
       Файлы CSV настроены под русский Excel (разделитель точка с запятой, кодировка UTF-8 BOM).
     </p>
     <div style="display:flex; flex-direction:column; gap:8px;">
-      <button type="button" class="btn-primary" id="btnExpStock">📊 Скачать Остатки для Excel (.csv)</button>
+      <button type="button" class="btn-primary" id="btnExpStock">📊 Скачать Остатки и состав (.csv)</button>
       <button type="button" class="btn-primary" style="background:#0f766e;" id="btnExpLog">📋 Скачать Журнал операций (.csv)</button>
+      <button type="button" class="btn-primary" style="background:#4338ca;" id="btnExpPartners">🤝 Скачать Контрагентов (.csv)</button>
       <button type="button" class="btn-cancel" id="btnExpJson">💾 Сохранить полную копию базы (.json)</button>
       <label class="btn-cancel" style="text-align:center; cursor:pointer;">
         📂 Загрузить базу из файла (.json)
@@ -350,14 +465,12 @@
 </div>
 
 <script>
-// Register Service Worker for offline PWA support
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   });
 }
 
-// Handle PWA Install prompt
 let deferredPrompt;
 const installBtn = document.getElementById('btnInstallApp');
 window.addEventListener('beforeinstallprompt', (e) => {
@@ -374,34 +487,65 @@ installBtn.addEventListener('click', async () => {
 });
 
 const DEFAULT_ITEMS = [
-  { sku: "CMP-001", name: "Аккумулятор Li-Ion 18650 3.7V 3400mAh", cat: "Комплектующие", unit: "шт.", qty: 120, min: 30, price: 420, loc: "Стеллаж А-1" },
-  { sku: "CMP-002", name: "Плата BMS 3S 12V 20A с балансировкой", cat: "Комплектующие", unit: "шт.", qty: 25, min: 15, price: 310, loc: "Стеллаж А-2" },
-  { sku: "CMP-003", name: "Светодиод ИК 850нм 3W (эмиттер)", cat: "Комплектующие", unit: "шт.", qty: 120, min: 50, price: 65, loc: "Кассетница Б-1" },
-  { sku: "CMP-004", name: "Драйвер светодиодный DC-DC 700mA", cat: "Комплектующие", unit: "шт.", qty: 13, min: 20, price: 190, loc: "Кассетница Б-2" },
-  { sku: "EXP-001", name: "Смазка силиконовая Molykote (туба 100г)", cat: "Расходники", unit: "шт.", qty: 6, min: 5, price: 1450, loc: "Шкаф химии В-1" },
-  { sku: "EXP-002", name: "Припой ПОС-61 с канифолью 1.0мм (500г)", cat: "Расходники", unit: "кат.", qty: 4, min: 3, price: 1850, loc: "Стеллаж Г-1" },
-  { sku: "PRD-001", name: "Блок питания автономный БПА-12В (сборка)", cat: "Готовые изделия", unit: "шт.", qty: 11, min: 5, price: 4800, loc: "Зона отгрузки Д-1" },
-  { sku: "PRD-002", name: "Модуль подсветки ИК-850 в сборе", cat: "Готовые изделия", unit: "шт.", qty: 4, min: 4, price: 3200, loc: "Зона отгрузки Д-1" },
-  { sku: "PRD-003", name: "Комплект ЗИП для полевого обслуживания", cat: "Готовые изделия", unit: "компл.", qty: 15, min: 5, price: 2150, loc: "Зона отгрузки Д-2" }
+  { sku: "CMP-001", name: "Аккумулятор Li-Ion 18650 3.7V 3400mAh", cat: "Комплектующие", unit: "шт.", qty: 120, min: 30, price: 420, loc: "Стеллаж А-1", bom: [] },
+  { sku: "CMP-002", name: "Плата BMS 3S 12V 20A с балансировкой", cat: "Комплектующие", unit: "шт.", qty: 25, min: 15, price: 310, loc: "Стеллаж А-2", bom: [] },
+  { sku: "CMP-003", name: "Светодиод ИК 850нм 3W (эмиттер)", cat: "Комплектующие", unit: "шт.", qty: 120, min: 50, price: 65, loc: "Кассетница Б-1", bom: [] },
+  { sku: "CMP-004", name: "Драйвер светодиодный DC-DC 700mA", cat: "Комплектующие", unit: "шт.", qty: 13, min: 20, price: 190, loc: "Кассетница Б-2", bom: [] },
+  { sku: "EXP-001", name: "Смазка силиконовая Molykote (туба 100г)", cat: "Расходники", unit: "шт.", qty: 6, min: 5, price: 1450, loc: "Шкаф химии В-1", bom: [] },
+  { sku: "EXP-002", name: "Припой ПОС-61 с канифолью 1.0мм (500г)", cat: "Расходники", unit: "кат.", qty: 4, min: 3, price: 1850, loc: "Стеллаж Г-1", bom: [] },
+  {
+    sku: "PRD-001", name: "Блок питания автономный БПА-12В", cat: "Готовые изделия", unit: "шт.", qty: 11, min: 5, price: 4800, loc: "Зона отгрузки Д-1",
+    bom: [
+      { sku: "CMP-001", qty: 6 },
+      { sku: "CMP-002", qty: 1 }
+    ]
+  },
+  {
+    sku: "PRD-002", name: "Модуль подсветки ИК-850 в сборе", cat: "Готовые изделия", unit: "шт.", qty: 6, min: 4, price: 3200, loc: "Зона отгрузки Д-1",
+    bom: [
+      { sku: "CMP-003", qty: 4 },
+      { sku: "CMP-004", qty: 1 }
+    ]
+  },
+  {
+    sku: "KIT-001", name: "Комплект «Автономный свет» (БПА + ИК-850)", cat: "Комплекты", unit: "компл.", qty: 3, min: 2, price: 7800, loc: "Зона отгрузки Д-2",
+    bom: [
+      { sku: "PRD-001", qty: 1 },
+      { sku: "PRD-002", qty: 1 }
+    ]
+  }
+];
+
+const DEFAULT_PARTNERS = [
+  { id: "PRT-1", type: "Поставщик", name: "ООО «ЭнергоСнаб»", contact: "+7 (495) 210-44-12, Менеджер Игорь", note: "Аккумуляторы Li-Ion и платы BMS" },
+  { id: "PRT-2", type: "Поставщик", name: "Чип и Дип / КитЛогистик", contact: "@kit_logistic_cn", note: "Светодиоды ИК, драйверы, расходники" },
+  { id: "PRT-3", type: "Подрядчик", name: "Сборочный участок №1 (Сергей)", contact: "+7 (916) 555-32-11", note: "Сборка и герметизация БПА-12В" },
+  { id: "PRT-4", type: "Заказчик", name: "ООО «Восток-Тех»", contact: "+7 (903) 777-88-99, Дмитрий", note: "Регулярные отгрузки БПА и комплектов (СДЭК)" },
+  { id: "PRT-5", type: "Заказчик", name: "АО «СпецСвязь»", contact: "zakupki@specsvyaz.ru", note: "Модули подсветки ИК-850" }
 ];
 
 const DEFAULT_LOGS = [
-  { date: "04.12.2026 10:15", type: "Приход", sku: "CMP-001", name: "Аккумулятор Li-Ion 18650 3.7V 3400mAh", qty: 100, note: "УПД №412 ООО ЭнергоСнаб" },
-  { date: "04.12.2026 10:40", type: "Отгрузка", sku: "PRD-001", name: "Блок питания автономный БПА-12В (сборка)", qty: 4, note: "Заказчик Восток-Тех (СДЭК)" }
+  { date: "04.12.2026 10:15", type: "Приход", sku: "CMP-001", name: "Аккумулятор Li-Ion 18650 3.7V 3400mAh", qty: 100, note: "ООО «ЭнергоСнаб» • УПД №412" },
+  { date: "04.12.2026 10:40", type: "Отгрузка", sku: "PRD-001", name: "Блок питания автономный БПА-12В", qty: 4, note: "ООО «Восток-Тех» • СДЭК" }
 ];
 
 const DEFAULT_SHIPS = [
   { id: "ORD-102", cust: "АО «СпецСвязь»", sku: "PRD-002", name: "Модуль подсветки ИК-850 в сборе", qty: 3, status: "Готово к отгрузке", track: "Ожидает курьера" },
-  { id: "ORD-103", cust: "ИП Смирнов А.В.", sku: "PRD-003", name: "Комплект ЗИП для полевого обслуживания", qty: 5, status: "На упаковке", track: "Деловые Линии" }
+  { id: "ORD-103", cust: "ООО «Восток-Тех»", sku: "KIT-001", name: "Комплект «Автономный свет» (БПА + ИК-850)", qty: 2, status: "На упаковке", track: "СДЭК" }
 ];
 
 let storageAvailable = false;
 function loadInitialState() {
   try {
-    const raw = window.localStorage.getItem("sklad_pro_pwa_v1");
+    const raw = window.localStorage.getItem("sklad_pro_v3");
     storageAvailable = true;
     document.getElementById("storageStatus").textContent = "Автосохранение активно • Офлайн";
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (!parsed.partners) parsed.partners = JSON.parse(JSON.stringify(DEFAULT_PARTNERS));
+      parsed.items.forEach(i => { if (!i.bom) i.bom = []; });
+      return parsed;
+    }
   } catch (e) {
     storageAvailable = false;
     document.getElementById("storageStatus").textContent = "Сохраняйте резервную копию JSON";
@@ -409,17 +553,20 @@ function loadInitialState() {
   return {
     items: JSON.parse(JSON.stringify(DEFAULT_ITEMS)),
     logs: JSON.parse(JSON.stringify(DEFAULT_LOGS)),
-    ships: JSON.parse(JSON.stringify(DEFAULT_SHIPS))
+    ships: JSON.parse(JSON.stringify(DEFAULT_SHIPS)),
+    partners: JSON.parse(JSON.stringify(DEFAULT_PARTNERS))
   };
 }
 
 let state = loadInitialState();
 let currentCat = "Все";
+let currentPartnerType = "Все";
+let activeTab = "stock";
 
 function saveState() {
   if (storageAvailable) {
     try {
-      window.localStorage.setItem("sklad_pro_pwa_v1", JSON.stringify(state));
+      window.localStorage.setItem("sklad_pro_v3", JSON.stringify(state));
     } catch (e) {}
   }
   updateKPI();
@@ -431,8 +578,13 @@ function updateKPI() {
   document.getElementById("kpi-sum").textContent = totalSum.toLocaleString("ru-RU") + " ₽";
   const lowCount = state.items.filter(i => i.qty <= i.min).length;
   document.getElementById("kpi-low").textContent = lowCount;
-  const readyCount = state.items.filter(i => i.cat === "Готовые изделия").reduce((acc, i) => acc + i.qty, 0);
+  const readyCount = state.items.filter(i => i.cat === "Готовые изделия" || i.cat === "Комплекты").reduce((acc, i) => acc + i.qty, 0);
   document.getElementById("kpi-ready").textContent = readyCount + " шт.";
+}
+
+function getItemNameBySku(sku) {
+  const found = state.items.find(i => i.sku === sku);
+  return found ? found.name : sku;
 }
 
 function renderStock() {
@@ -458,6 +610,13 @@ function renderStock() {
     if (item.qty <= 0) { badgeClass = "badge-crit"; badgeText = "Нет в наличии"; }
     else if (item.qty <= item.min) { badgeClass = "badge-warn"; badgeText = "Заказать!"; }
 
+    const isAssemblable = item.cat === "Готовые изделия" || item.cat === "Комплекты";
+    let bomHtml = "";
+    if (isAssemblable && item.bom && item.bom.length > 0) {
+      const parts = item.bom.map(b => `${getItemNameBySku(b.sku)} × ${b.qty}`).join("; ");
+      bomHtml = `<div class="bom-preview"><b>Состав (${item.cat === "Комплекты" ? "изделия" : "комплектующие"}):</b> ${parts}</div>`;
+    }
+
     const card = document.createElement("div");
     card.className = "item-card";
     card.innerHTML = `
@@ -473,6 +632,7 @@ function renderStock() {
         <span>📍 ${item.loc || "Не указано"}</span>
         <span>💰 ${item.price.toLocaleString("ru-RU")} ₽ / ${item.unit}</span>
       </div>
+      ${bomHtml}
       <div class="item-bottom">
         <div class="stock-box">
           <span class="stock-num">${item.qty}</span>
@@ -480,8 +640,11 @@ function renderStock() {
           <span class="stock-min">(мин: ${item.min})</span>
         </div>
         <div class="action-btns">
+          ${isAssemblable && item.bom && item.bom.length > 0 ? `<button type="button" class="btn-op btn-build" data-build-sku="${item.sku}">⚙️ Собрать</button>` : ""}
           <button type="button" class="btn-op btn-in" data-sku="${item.sku}" data-op="Приход">+ Приход</button>
           <button type="button" class="btn-op btn-out" data-sku="${item.sku}" data-op="Расход">− Расход</button>
+          <button type="button" class="btn-op btn-edit" data-edit-sku="${item.sku}" title="Редактировать">✏️</button>
+          <button type="button" class="btn-op btn-del" data-del-sku="${item.sku}" title="Удалить">🗑️</button>
         </div>
       </div>
     `;
@@ -493,7 +656,7 @@ function renderLogs() {
   const list = document.getElementById("logList");
   list.innerHTML = "";
   state.logs.slice().reverse().forEach(l => {
-    const isPlus = l.type === "Приход";
+    const isPlus = l.type === "Приход" || l.type === "Сборка (+)";
     const color = isPlus ? "var(--success)" : (l.type === "Отгрузка" ? "var(--primary)" : "var(--warning)");
     const sign = isPlus ? "+" : "−";
     const el = document.createElement("div");
@@ -527,23 +690,58 @@ function renderShips() {
       </div>
       <div class="item-bottom">
         <span style="font-size:12px; color:var(--muted);">🚚 ${s.track || "—"}</span>
-        ${!isDone ? `<button type="button" class="btn-op btn-ship" data-ship-idx="${idx}">Отгрузить со склада</button>` : `<span style="font-size:12px; color:var(--success); font-weight:700;">✓ Списано</span>`}
+        <div class="action-btns">
+          ${!isDone ? `<button type="button" class="btn-op btn-ship" data-ship-idx="${idx}">Отгрузить</button>` : `<span style="font-size:12px; color:var(--success); font-weight:700;">✓ Списано</span>`}
+          <button type="button" class="btn-op btn-del" data-del-ship="${idx}" title="Удалить заказ">🗑️</button>
+        </div>
       </div>
     `;
     list.appendChild(el);
   });
 }
 
-function openOpModal(sku, type) {
-  const item = state.items.find(i => i.sku === sku);
-  if (!item) return;
-  document.getElementById("opSku").value = sku;
-  document.getElementById("opType").value = type;
-  document.getElementById("opModalTitle").textContent = type === "Приход" ? "➕ Оформить приход" : "➖ Оформить расход";
-  document.getElementById("opItemName").value = `${item.sku} — ${item.name} (ост: ${item.qty})`;
-  document.getElementById("opQty").value = 1;
-  document.getElementById("opNote").value = "";
-  document.getElementById("opModal").classList.add("open");
+function renderPartners() {
+  const q = document.getElementById("partnerSearch").value.toLowerCase();
+  const list = document.getElementById("partnerList");
+  list.innerHTML = "";
+
+  const filtered = state.partners.filter(p => {
+    const matchText = p.name.toLowerCase().includes(q) || (p.contact && p.contact.toLowerCase().includes(q)) || (p.note && p.note.toLowerCase().includes(q));
+    if (!matchText) return false;
+    if (currentPartnerType === "Все") return true;
+    return p.type === currentPartnerType;
+  });
+
+  if (filtered.length === 0) {
+    list.innerHTML = '<div style="text-align:center; padding:30px; color:var(--muted);">Контрагенты не найдены</div>';
+    return;
+  }
+
+  filtered.forEach(p => {
+    let badgeClass = "badge-blue";
+    if (p.type === "Поставщик") badgeClass = "badge-ok";
+    else if (p.type === "Подрядчик") badgeClass = "badge-purple";
+
+    const card = document.createElement("div");
+    card.className = "item-card";
+    card.innerHTML = `
+      <div class="item-top">
+        <div>
+          <span class="badge ${badgeClass}">${p.type}</span>
+          <div class="item-name" style="margin-top:6px;">${p.name}</div>
+        </div>
+        <div class="action-btns">
+          <button type="button" class="btn-op btn-edit" data-edit-partner="${p.id}">✏️</button>
+          <button type="button" class="btn-op btn-del" data-del-partner="${p.id}">🗑️</button>
+        </div>
+      </div>
+      <div class="item-meta">
+        <span>📞 ${p.contact || "Контакт не указан"}</span>
+      </div>
+      ${p.note ? `<div style="font-size:12px; color:var(--muted);">📝 ${p.note}</div>` : ""}
+    `;
+    list.appendChild(card);
+  });
 }
 
 function closeModal(id) {
@@ -560,51 +758,295 @@ function downloadFile(content, filename, mime) {
   document.body.removeChild(a);
 }
 
+// --- BOM EDITOR HELPERS ---
+function updateBomVisibility() {
+  const cat = document.getElementById("newCat").value;
+  const bomSec = document.getElementById("bomSection");
+  const isKitOrProd = (cat === "Готовые изделия" || cat === "Комплекты");
+  bomSec.classList.toggle("hidden", !isKitOrProd);
+  document.getElementById("bomSectionTitle").textContent =
+    cat === "Комплекты" ? "Состав комплекта (из готовых изделий):" : "Спецификация (из комплектующих/расходников):";
+  recalcBomHint();
+}
+
+function addBomRowUI(selectedSku = "", qty = 1) {
+  const cat = document.getElementById("newCat").value;
+  const currentEditingSku = document.getElementById("editOriginalSku").value;
+  const container = document.getElementById("bomRowsContainer");
+
+  const availableItems = state.items.filter(i => {
+    if (i.sku === currentEditingSku) return false;
+    if (cat === "Комплекты") return i.cat === "Готовые изделия" || i.cat === "Комплектующие";
+    return i.cat === "Комплектующие" || i.cat === "Расходники" || i.cat === "Готовые изделия";
+  });
+
+  if (availableItems.length === 0) {
+    alert("Сначала добавьте комплектующие или готовые изделия на склад.");
+    return;
+  }
+
+  const row = document.createElement("div");
+  row.className = "bom-row";
+  const optionsHtml = availableItems.map(i =>
+    `<option value="${i.sku}" ${i.sku === selectedSku ? "selected" : ""}>${i.sku} — ${i.name} (${i.price}₽)</option>`
+  ).join("");
+
+  row.innerHTML = `
+    <select class="bom-sku-sel">${optionsHtml}</select>
+    <input type="number" class="bom-qty-inp" min="1" step="1" value="${qty}">
+    <button type="button" class="btn-op btn-del" style="padding:6px 9px;">✕</button>
+  `;
+  row.querySelector("button").addEventListener("click", () => {
+    row.remove();
+    recalcBomHint();
+  });
+  row.querySelector("select").addEventListener("change", recalcBomHint);
+  row.querySelector("input").addEventListener("input", recalcBomHint);
+  container.appendChild(row);
+  recalcBomHint();
+}
+
+function recalcBomHint() {
+  const rows = document.querySelectorAll("#bomRowsContainer .bom-row");
+  let sum = 0;
+  rows.forEach(r => {
+    const sku = r.querySelector(".bom-sku-sel").value;
+    const q = parseFloat(r.querySelector(".bom-qty-inp").value) || 0;
+    const item = state.items.find(i => i.sku === sku);
+    if (item) sum += item.price * q;
+  });
+  document.getElementById("bomCostHint").textContent = rows.length > 0
+    ? `Расчетная себестоимость компонентов: ${sum.toLocaleString("ru-RU")} ₽`
+    : "Добавьте позиции, которые будут списываться при сборке";
+}
+
+// --- OPEN MODALS ---
+function openOpModal(sku, type) {
+  const item = state.items.find(i => i.sku === sku);
+  if (!item) return;
+  document.getElementById("opSku").value = sku;
+  document.getElementById("opType").value = type;
+  document.getElementById("opModalTitle").textContent = type === "Приход" ? "➕ Оформить приход" : "➖ Оформить расход";
+  document.getElementById("opItemName").value = `${item.sku} — ${item.name} (ост: ${item.qty})`;
+  document.getElementById("opQty").value = 1;
+  document.getElementById("opNote").value = "";
+
+  const sel = document.getElementById("opPartnerSelect");
+  const filteredPartners = state.partners.filter(p =>
+    type === "Приход" ? (p.type === "Поставщик" || p.type === "Подрядчик") : (p.type === "Подрядчик" || p.type === "Заказчик")
+  );
+  sel.innerHTML = `<option value="">— Без контрагента (внутреннее) —</option>` +
+    filteredPartners.map(p => `<option value="${p.name}">${p.type}: ${p.name}</option>`).join("");
+
+  document.getElementById("opModal").classList.add("open");
+}
+
+function openItemModal(editSku = null) {
+  const container = document.getElementById("bomRowsContainer");
+  container.innerHTML = "";
+  if (editSku) {
+    const item = state.items.find(i => i.sku === editSku);
+    if (!item) return;
+    document.getElementById("itemModalTitle").textContent = "✏️ Редактировать позицию";
+    document.getElementById("editOriginalSku").value = item.sku;
+    document.getElementById("newSku").value = item.sku;
+    document.getElementById("newName").value = item.name;
+    document.getElementById("newCat").value = item.cat;
+    document.getElementById("newQty").value = item.qty;
+    document.getElementById("newMin").value = item.min;
+    document.getElementById("newUnit").value = item.unit;
+    document.getElementById("newPrice").value = item.price;
+    document.getElementById("newLoc").value = item.loc || "";
+    updateBomVisibility();
+    if (item.bom && item.bom.length > 0) {
+      item.bom.forEach(b => addBomRowUI(b.sku, b.qty));
+    }
+  } else {
+    document.getElementById("itemModalTitle").textContent = "Новая позиция на склад";
+    document.getElementById("editOriginalSku").value = "";
+    document.getElementById("newSku").value = "CMP-00" + (state.items.length + 1);
+    document.getElementById("newName").value = "";
+    document.getElementById("newCat").value = "Комплектующие";
+    document.getElementById("newQty").value = 0;
+    document.getElementById("newMin").value = 5;
+    document.getElementById("newUnit").value = "шт.";
+    document.getElementById("newPrice").value = 0;
+    document.getElementById("newLoc").value = "";
+    updateBomVisibility();
+  }
+  document.getElementById("itemModal").classList.add("open");
+}
+
+function openBuildModal(sku) {
+  const item = state.items.find(i => i.sku === sku);
+  if (!item || !item.bom || item.bom.length === 0) return;
+  document.getElementById("buildSku").value = sku;
+  document.getElementById("buildItemName").value = `${item.sku} — ${item.name}`;
+  document.getElementById("buildQty").value = 1;
+
+  const contractors = state.partners.filter(p => p.type === "Подрядчик");
+  document.getElementById("buildContractorSelect").innerHTML =
+    `<option value="Собственная сборка">Собственная сборка</option>` +
+    contractors.map(c => `<option value="${c.name}">Подрядчик: ${c.name}</option>`).join("");
+
+  updateBuildSummary();
+  document.getElementById("buildModal").classList.add("open");
+}
+
+function updateBuildSummary() {
+  const sku = document.getElementById("buildSku").value;
+  const qty = parseInt(document.getElementById("buildQty").value, 10) || 1;
+  const item = state.items.find(i => i.sku === sku);
+  const box = document.getElementById("buildSummaryList");
+  if (!item) return;
+
+  box.innerHTML = item.bom.map(b => {
+    const comp = state.items.find(i => i.sku === b.sku);
+    const need = b.qty * qty;
+    const have = comp ? comp.qty : 0;
+    const ok = have >= need;
+    return `<div style="color:${ok ? '#166534' : '#dc2626'}; font-weight:${ok ? '400' : '700'};">
+      • ${comp ? comp.name : b.sku}: нужно <b>${need}</b> (на складе: ${have}) ${ok ? '✓' : '⚠️ Не хватает!'}
+    </div>`;
+  }).join("");
+}
+
+function openPartnerModal(editId = null) {
+  if (editId) {
+    const p = state.partners.find(x => x.id === editId);
+    if (!p) return;
+    document.getElementById("partnerModalTitle").textContent = "✏️ Редактировать контрагента";
+    document.getElementById("editPartnerId").value = p.id;
+    document.getElementById("pType").value = p.type;
+    document.getElementById("pName").value = p.name;
+    document.getElementById("pContact").value = p.contact || "";
+    document.getElementById("pNote").value = p.note || "";
+  } else {
+    document.getElementById("partnerModalTitle").textContent = "Новый контрагент";
+    document.getElementById("editPartnerId").value = "";
+    document.getElementById("pType").value = "Поставщик";
+    document.getElementById("pName").value = "";
+    document.getElementById("pContact").value = "";
+    document.getElementById("pNote").value = "";
+  }
+  document.getElementById("partnerModal").classList.add("open");
+}
+
+// --- EVENT LISTENERS ---
 document.getElementById("searchInput").addEventListener("input", renderStock);
+document.getElementById("partnerSearch").addEventListener("input", renderPartners);
+document.getElementById("newCat").addEventListener("change", updateBomVisibility);
+document.getElementById("btnAddBomRow").addEventListener("click", () => addBomRowUI());
+document.getElementById("buildQty").addEventListener("input", updateBuildSummary);
 
 document.getElementById("catFilters").addEventListener("click", function(e) {
   const btn = e.target.closest(".chip");
   if (!btn) return;
   currentCat = btn.getAttribute("data-cat");
-  document.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+  document.querySelectorAll("#catFilters .chip").forEach(c => c.classList.remove("active"));
   btn.classList.add("active");
   renderStock();
 });
 
-document.getElementById("stockList").addEventListener("click", function(e) {
-  const btn = e.target.closest("[data-op]");
+document.getElementById("partnerFilters").addEventListener("click", function(e) {
+  const btn = e.target.closest(".chip");
   if (!btn) return;
-  openOpModal(btn.getAttribute("data-sku"), btn.getAttribute("data-op"));
+  currentPartnerType = btn.getAttribute("data-ptype");
+  document.querySelectorAll("#partnerFilters .chip").forEach(c => c.classList.remove("active"));
+  btn.classList.add("active");
+  renderPartners();
+});
+
+document.getElementById("stockList").addEventListener("click", function(e) {
+  const opBtn = e.target.closest("[data-op]");
+  if (opBtn) return openOpModal(opBtn.getAttribute("data-sku"), opBtn.getAttribute("data-op"));
+
+  const buildBtn = e.target.closest("[data-build-sku]");
+  if (buildBtn) return openBuildModal(buildBtn.getAttribute("data-build-sku"));
+
+  const editBtn = e.target.closest("[data-edit-sku]");
+  if (editBtn) return openItemModal(editBtn.getAttribute("data-edit-sku"));
+
+  const delBtn = e.target.closest("[data-del-sku]");
+  if (delBtn) {
+    const sku = delBtn.getAttribute("data-del-sku");
+    const item = state.items.find(i => i.sku === sku);
+    if (item && confirm(`Удалить позицию «${item.name}» (${sku}) со склада?`)) {
+      state.items = state.items.filter(i => i.sku !== sku);
+      saveState();
+      renderStock();
+    }
+  }
 });
 
 document.getElementById("shipList").addEventListener("click", function(e) {
-  const btn = e.target.closest("[data-ship-idx]");
-  if (!btn) return;
-  const idx = parseInt(btn.getAttribute("data-ship-idx"), 10);
-  const s = state.ships[idx];
-  const item = state.items.find(i => i.sku === s.sku);
-  if (item) {
-    item.qty = Math.max(0, item.qty - s.qty);
-    const now = new Date().toLocaleString("ru-RU", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" });
-    state.logs.push({ date: now, type: "Отгрузка", sku: item.sku, name: item.name, qty: s.qty, note: `${s.id} (${s.cust})` });
+  const shipBtn = e.target.closest("[data-ship-idx]");
+  if (shipBtn) {
+    const idx = parseInt(shipBtn.getAttribute("data-ship-idx"), 10);
+    const s = state.ships[idx];
+    const item = state.items.find(i => i.sku === s.sku);
+    if (item) {
+      item.qty = Math.max(0, item.qty - s.qty);
+      const now = new Date().toLocaleString("ru-RU", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" });
+      state.logs.push({ date: now, type: "Отгрузка", sku: item.sku, name: item.name, qty: s.qty, note: `${s.id} • ${s.cust}` });
+    }
+    s.status = "Отгружено";
+    saveState();
+    renderShips();
+    renderStock();
+    return;
   }
-  s.status = "Отгружено";
-  saveState();
-  renderShips();
-  renderStock();
+  const delBtn = e.target.closest("[data-del-ship]");
+  if (delBtn) {
+    const idx = parseInt(delBtn.getAttribute("data-del-ship"), 10);
+    if (confirm("Удалить этот заказ из списка отгрузок?")) {
+      state.ships.splice(idx, 1);
+      saveState();
+      renderShips();
+    }
+  }
+});
+
+document.getElementById("partnerList").addEventListener("click", function(e) {
+  const editBtn = e.target.closest("[data-edit-partner]");
+  if (editBtn) return openPartnerModal(editBtn.getAttribute("data-edit-partner"));
+
+  const delBtn = e.target.closest("[data-del-partner]");
+  if (delBtn) {
+    const id = delBtn.getAttribute("data-del-partner");
+    const p = state.partners.find(x => x.id === id);
+    if (p && confirm(`Удалить контрагента «${p.name}»?`)) {
+      state.partners = state.partners.filter(x => x.id !== id);
+      saveState();
+      renderPartners();
+    }
+  }
 });
 
 document.querySelectorAll(".nav-btn").forEach(btn => {
   btn.addEventListener("click", function() {
-    const tab = this.getAttribute("data-tab");
+    activeTab = this.getAttribute("data-tab");
     document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
     this.classList.add("active");
-    document.getElementById("view-stock").classList.toggle("hidden", tab !== "stock");
-    document.getElementById("view-log").classList.toggle("hidden", tab !== "log");
-    document.getElementById("view-ship").classList.toggle("hidden", tab !== "ship");
-    document.getElementById("fabAdd").classList.toggle("hidden", tab !== "stock");
-    if (tab === "log") renderLogs();
-    if (tab === "ship") renderShips();
+    document.getElementById("view-stock").classList.toggle("hidden", activeTab !== "stock");
+    document.getElementById("view-log").classList.toggle("hidden", activeTab !== "log");
+    document.getElementById("view-ship").classList.toggle("hidden", activeTab !== "ship");
+    document.getElementById("view-partners").classList.toggle("hidden", activeTab !== "partners");
+
+    const fab = document.getElementById("fabAdd");
+    if (activeTab === "stock") {
+      fab.classList.remove("hidden");
+      fab.textContent = "+ Позиция";
+    } else if (activeTab === "partners") {
+      fab.classList.remove("hidden");
+      fab.textContent = "+ Контрагент";
+    } else {
+      fab.classList.add("hidden");
+    }
+
+    if (activeTab === "log") renderLogs();
+    if (activeTab === "ship") renderShips();
+    if (activeTab === "partners") renderPartners();
   });
 });
 
@@ -614,57 +1056,161 @@ document.querySelectorAll("[data-close]").forEach(btn => {
   });
 });
 
+document.getElementById("fabAdd").addEventListener("click", function() {
+  if (activeTab === "partners") openPartnerModal();
+  else openItemModal();
+});
+
 document.getElementById("btnSaveOp").addEventListener("click", function() {
   const sku = document.getElementById("opSku").value;
   const type = document.getElementById("opType").value;
   const qty = parseInt(document.getElementById("opQty").value, 10);
-  const note = document.getElementById("opNote").value.trim();
+  const partner = document.getElementById("opPartnerSelect").value;
+  const rawNote = document.getElementById("opNote").value.trim();
   if (!qty || qty <= 0) return alert("Введите корректное количество");
 
   const item = state.items.find(i => i.sku === sku);
   if (type === "Приход") item.qty += qty;
   else item.qty = Math.max(0, item.qty - qty);
 
+  const fullNote = [partner, rawNote].filter(Boolean).join(" • ");
   const now = new Date().toLocaleString("ru-RU", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" });
-  state.logs.push({ date: now, type, sku: item.sku, name: item.name, qty, note });
+  state.logs.push({ date: now, type, sku: item.sku, name: item.name, qty, note: fullNote });
   saveState();
   renderStock();
   closeModal("opModal");
 });
 
-document.getElementById("fabAdd").addEventListener("click", function() {
-  document.getElementById("newSku").value = "CMP-00" + (state.items.length + 1);
-  document.getElementById("newName").value = "";
-  document.getElementById("itemModal").classList.add("open");
+document.getElementById("btnConfirmBuild").addEventListener("click", function() {
+  const sku = document.getElementById("buildSku").value;
+  const qty = parseInt(document.getElementById("buildQty").value, 10);
+  const contractor = document.getElementById("buildContractorSelect").value;
+  if (!qty || qty <= 0) return alert("Введите корректное количество");
+
+  const item = state.items.find(i => i.sku === sku);
+  if (!item) return;
+
+  // Check shortages
+  const shortages = [];
+  item.bom.forEach(b => {
+    const comp = state.items.find(i => i.sku === b.sku);
+    const need = b.qty * qty;
+    if (!comp || comp.qty < need) {
+      shortages.push(`${comp ? comp.name : b.sku} (нужно ${need}, есть ${comp ? comp.qty : 0})`);
+    }
+  });
+
+  if (shortages.length > 0) {
+    if (!confirm(`На складе не хватает компонентов:
+- ${shortages.join("
+- ")}
+
+Всё равно провести сборку (остатки спишутся в 0)?`)) {
+      return;
+    }
+  }
+
+  const now = new Date().toLocaleString("ru-RU", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" });
+
+  // Deduct components
+  item.bom.forEach(b => {
+    const comp = state.items.find(i => i.sku === b.sku);
+    const need = b.qty * qty;
+    if (comp) {
+      comp.qty = Math.max(0, comp.qty - need);
+      state.logs.push({
+        date: now, type: "Расход (сборка)", sku: comp.sku, name: comp.name, qty: need,
+        note: `На сборку: ${item.name} (${qty} шт.) • ${contractor}`
+      });
+    }
+  });
+
+  // Add assembled item
+  item.qty += qty;
+  state.logs.push({
+    date: now, type: "Сборка (+)", sku: item.sku, name: item.name, qty,
+    note: `Выпуск из сборки • ${contractor}`
+  });
+
+  saveState();
+  renderStock();
+  closeModal("buildModal");
 });
 
 document.getElementById("btnSaveItem").addEventListener("click", function() {
+  const origSku = document.getElementById("editOriginalSku").value;
   const sku = document.getElementById("newSku").value.trim();
   const name = document.getElementById("newName").value.trim();
   if (!sku || !name) return alert("Укажите артикул и наименование");
-  state.items.push({
+
+  const cat = document.getElementById("newCat").value;
+  const bom = [];
+  if (cat === "Готовые изделия" || cat === "Комплекты") {
+    document.querySelectorAll("#bomRowsContainer .bom-row").forEach(r => {
+      const bSku = r.querySelector(".bom-sku-sel").value;
+      const bQty = parseInt(r.querySelector(".bom-qty-inp").value, 10) || 1;
+      if (bSku && bQty > 0) bom.push({ sku: bSku, qty: bQty });
+    });
+  }
+
+  const itemData = {
     sku,
     name,
-    cat: document.getElementById("newCat").value,
+    cat,
     qty: parseInt(document.getElementById("newQty").value, 10) || 0,
     min: parseInt(document.getElementById("newMin").value, 10) || 0,
     unit: document.getElementById("newUnit").value.trim() || "шт.",
     price: parseFloat(document.getElementById("newPrice").value) || 0,
-    loc: document.getElementById("newLoc").value.trim()
-  });
+    loc: document.getElementById("newLoc").value.trim(),
+    bom
+  };
+
+  if (origSku) {
+    const idx = state.items.findIndex(i => i.sku === origSku);
+    if (idx !== -1) state.items[idx] = itemData;
+  } else {
+    if (state.items.some(i => i.sku === sku)) return alert("Позиция с таким артикулом уже существует!");
+    state.items.push(itemData);
+  }
+
   saveState();
   renderStock();
   closeModal("itemModal");
 });
 
+document.getElementById("btnSavePartner").addEventListener("click", function() {
+  const editId = document.getElementById("editPartnerId").value;
+  const type = document.getElementById("pType").value;
+  const name = document.getElementById("pName").value.trim();
+  const contact = document.getElementById("pContact").value.trim();
+  const note = document.getElementById("pNote").value.trim();
+  if (!name) return alert("Укажите наименование контрагента");
+
+  if (editId) {
+    const idx = state.partners.findIndex(p => p.id === editId);
+    if (idx !== -1) state.partners[idx] = { id: editId, type, name, contact, note };
+  } else {
+    state.partners.push({ id: "PRT-" + Date.now(), type, name, contact, note });
+  }
+  saveState();
+  renderPartners();
+  closeModal("partnerModal");
+});
+
 document.getElementById("btnOpenShip").addEventListener("click", function() {
+  const custSel = document.getElementById("shipCustSelect");
+  const customers = state.partners.filter(p => p.type === "Заказчик");
+  custSel.innerHTML = customers.length > 0
+    ? customers.map(c => `<option value="${c.name}">${c.name}</option>`).join("")
+    : `<option value="Частный заказчик">Частный заказчик</option>`;
+
   const sel = document.getElementById("shipSkuSelect");
   sel.innerHTML = state.items.map(i => `<option value="${i.sku}">${i.sku} — ${i.name} (${i.qty} ${i.unit})</option>`).join("");
   document.getElementById("shipModal").classList.add("open");
 });
 
 document.getElementById("btnSaveShip").addEventListener("click", function() {
-  const cust = document.getElementById("shipCust").value.trim() || "Частный заказчик";
+  const cust = document.getElementById("shipCustSelect").value || "Частный заказчик";
   const sku = document.getElementById("shipSkuSelect").value;
   const qty = parseInt(document.getElementById("shipQty").value, 10) || 1;
   const track = document.getElementById("shipTrack").value.trim();
@@ -683,11 +1229,12 @@ document.getElementById("btnOpenBackup").addEventListener("click", function() {
 });
 
 document.getElementById("btnExpStock").addEventListener("click", function() {
-  let csv = "\uFEFF" + "Артикул;Наименование;Категория;Ед. изм.;Остаток;Мин. запас;Цена;Сумма;Место хранения\n";
+  let csv = "\uFEFF" + "Артикул;Наименование;Категория;Ед. изм.;Остаток;Мин. запас;Цена;Сумма;Место хранения;Состав (BOM)\n";
   state.items.forEach(i => {
-    csv += `${i.sku};"${i.name}";${i.cat};${i.unit};${i.qty};${i.min};${i.price};${i.qty*i.price};"${i.loc || ""}"\n`;
+    const bomStr = (i.bom && i.bom.length) ? i.bom.map(b => `${b.sku}x${b.qty}`).join(", ") : "";
+    csv += `${i.sku};"${i.name}";${i.cat};${i.unit};${i.qty};${i.min};${i.price};${i.qty*i.price};"${i.loc || ""}";"${bomStr}"\n`;
   });
-  downloadFile(csv, "Sklad_Ostatki.csv", "text/csv;charset=utf-8;");
+  downloadFile(csv, "Sklad_Ostatki_v3.csv", "text/csv;charset=utf-8;");
 });
 
 document.getElementById("btnExpLog").addEventListener("click", function() {
@@ -695,11 +1242,19 @@ document.getElementById("btnExpLog").addEventListener("click", function() {
   state.logs.forEach(l => {
     csv += `${l.date};${l.type};${l.sku};"${l.name}";${l.qty};"${l.note || ""}"\n`;
   });
-  downloadFile(csv, "Sklad_Zhurnal.csv", "text/csv;charset=utf-8;");
+  downloadFile(csv, "Sklad_Zhurnal_v3.csv", "text/csv;charset=utf-8;");
+});
+
+document.getElementById("btnExpPartners").addEventListener("click", function() {
+  let csv = "\uFEFF" + "Тип;Наименование;Контакт;Примечание\n";
+  state.partners.forEach(p => {
+    csv += `${p.type};"${p.name}";"${p.contact || ""}";"${p.note || ""}"\n`;
+  });
+  downloadFile(csv, "Sklad_Kontragenty_v3.csv", "text/csv;charset=utf-8;");
 });
 
 document.getElementById("btnExpJson").addEventListener("click", function() {
-  downloadFile(JSON.stringify(state, null, 2), "SkladPro_Backup.json", "application/json");
+  downloadFile(JSON.stringify(state, null, 2), "SkladPro_Backup_v3.json", "application/json");
 });
 
 document.getElementById("inpImpJson").addEventListener("change", function(e) {
@@ -711,6 +1266,8 @@ document.getElementById("inpImpJson").addEventListener("change", function(e) {
       const parsed = JSON.parse(ev.target.result);
       if (parsed.items) {
         state = parsed;
+        if (!state.partners) state.partners = JSON.parse(JSON.stringify(DEFAULT_PARTNERS));
+        state.items.forEach(i => { if (!i.bom) i.bom = []; });
         saveState();
         renderStock();
         closeModal("backupModal");
@@ -723,11 +1280,12 @@ document.getElementById("inpImpJson").addEventListener("change", function(e) {
 
 document.getElementById("btnReset").addEventListener("click", function() {
   if (!confirm("Сбросить все данные к исходным примерам?")) return;
-  try { window.localStorage.removeItem("sklad_pro_pwa_v1"); } catch(e) {}
+  try { window.localStorage.removeItem("sklad_pro_v3"); } catch(e) {}
   state = {
     items: JSON.parse(JSON.stringify(DEFAULT_ITEMS)),
     logs: JSON.parse(JSON.stringify(DEFAULT_LOGS)),
-    ships: JSON.parse(JSON.stringify(DEFAULT_SHIPS))
+    ships: JSON.parse(JSON.stringify(DEFAULT_SHIPS)),
+    partners: JSON.parse(JSON.stringify(DEFAULT_PARTNERS))
   };
   renderStock();
   updateKPI();
