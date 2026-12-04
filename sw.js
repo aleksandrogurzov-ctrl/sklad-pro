@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sklad-pro-pwa-v6';
+const CACHE_NAME = 'sklad-pro-pwa-v6-1';
 const ASSETS = [
   './',
   './index.html',
@@ -23,9 +23,18 @@ self.addEventListener('activate', function(event) {
 });
 
 self.addEventListener('fetch', function(event) {
+  if (event.request.url.indexOf(self.location.origin) !== 0) {
+    return;
+  }
   event.respondWith(
-    caches.match(event.request).then(function(cached) {
-      return cached || fetch(event.request).catch(function() { return caches.match('./index.html'); });
+    fetch(event.request).then(function(networkResp) {
+      var respClone = networkResp.clone();
+      caches.open(CACHE_NAME).then(function(cache) { cache.put(event.request, respClone); });
+      return networkResp;
+    }).catch(function() {
+      return caches.match(event.request).then(function(cached) {
+        return cached || caches.match('./index.html');
+      });
     })
   );
 });

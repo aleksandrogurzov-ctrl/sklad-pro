@@ -9,8 +9,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon.svg">
-<title>СкладПро v6 — Мультисклад, КД-импорт и контрагенты</title>
-<script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+<title>СкладПро v6.1 — Мультисклад, КД-импорт и контрагенты</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -208,7 +207,7 @@
 <header>
   <div class="header-top">
     <div>
-      <h1>СкладПро v6</h1>
+      <h1>СкладПро v6.1</h1>
       <span class="sub" id="storageStatus">Офлайн-режим готов</span>
     </div>
     <div class="header-btns">
@@ -1185,6 +1184,18 @@ function parseDelimitedText(text) {
   return parsed;
 }
 
+
+function loadSheetJsAndRun(callback) {
+  if (typeof XLSX !== "undefined") return callback();
+  var s = document.createElement("script");
+  s.src = "https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js";
+  s.onload = function() { callback(); };
+  s.onerror = function() {
+    alert("Нет доступа к серверу Excel-библиотеки (офлайн-режим). Сохраните файл в Excel как CSV (разделители — запятые) и загрузите его — CSV работает полностью без интернета.");
+  };
+  document.head.appendChild(s);
+}
+
 document.getElementById("inpBomFile").addEventListener("change", function(e) {
   var file = e.target.files[0];
   if (!file) return;
@@ -1192,11 +1203,7 @@ document.getElementById("inpBomFile").addEventListener("change", function(e) {
   var ext = fileName.split(".").pop().toLowerCase();
 
   if (ext === "xlsx" || ext === "xls") {
-    if (typeof XLSX === "undefined") {
-      alert("Для чтения .xlsx нужен интернет при первом открытии, либо сохраните файл в Excel как CSV (разделители — запятые) и загрузите его офлайн.");
-      e.target.value = "";
-      return;
-    }
+    loadSheetJsAndRun(function() {
     var reader = new FileReader();
     reader.onload = function(ev) {
       try {
@@ -1233,6 +1240,7 @@ document.getElementById("inpBomFile").addEventListener("change", function(e) {
       e.target.value = "";
     };
     reader.readAsArrayBuffer(file);
+    });
   } else if (ext === "json") {
     var readerJson = new FileReader();
     readerJson.onload = function(ev) {
@@ -1401,11 +1409,7 @@ function handleStockFileUpload(e) {
   var ext = fileName.split(".").pop().toLowerCase();
 
   if (ext === "xlsx" || ext === "xls") {
-    if (typeof XLSX === "undefined") {
-      alert("Для чтения .xlsx нужен интернет при первом открытии, либо сохраните файл в Excel как CSV (разделители — запятые) и загрузите его офлайн.");
-      e.target.value = "";
-      return;
-    }
+    loadSheetJsAndRun(function() {
     var reader = new FileReader();
     reader.onload = function(ev) {
       try {
@@ -1444,6 +1448,7 @@ function handleStockFileUpload(e) {
       e.target.value = "";
     };
     reader.readAsArrayBuffer(file);
+    });
   } else {
     var readerTxt = new FileReader();
     readerTxt.onload = function(ev) {
@@ -1978,7 +1983,7 @@ document.getElementById("btnExpStock").addEventListener("click", function() {
     var bomStr = (i.bom && i.bom.length) ? i.bom.map(function(b) { return b.sku + "x" + b.qty; }).join(", ") : "";
     csv += '"' + wh.name + '";' + i.sku + ';"' + i.name + '";' + i.cat + ';' + i.unit + ';' + i.qty + ';' + i.min + ';' + i.price + ';' + (i.qty * i.price) + ';"' + (i.loc || "") + '";"' + bomStr + '"\n';
   });
-  downloadFile(csv, "Sklad_Ostatki_v6.csv", "text/csv;charset=utf-8;");
+  downloadFile(csv, "Sklad_Ostatki_v6_1.csv", "text/csv;charset=utf-8;");
 });
 
 document.getElementById("btnExpLog").addEventListener("click", function() {
@@ -1987,7 +1992,7 @@ document.getElementById("btnExpLog").addEventListener("click", function() {
   wh.logs.forEach(function(l) {
     csv += '"' + wh.name + '";' + l.date + ';' + l.type + ';' + l.sku + ';"' + l.name + '";' + l.qty + ';"' + (l.note || "") + '"\n';
   });
-  downloadFile(csv, "Sklad_Zhurnal_v6.csv", "text/csv;charset=utf-8;");
+  downloadFile(csv, "Sklad_Zhurnal_v6_1.csv", "text/csv;charset=utf-8;");
 });
 
 document.getElementById("btnExpPartners").addEventListener("click", function() {
@@ -1995,7 +2000,7 @@ document.getElementById("btnExpPartners").addEventListener("click", function() {
   state.partners.forEach(function(p) {
     csv += p.type + ';"' + p.name + '";"' + (p.contact || "") + '";"' + (p.note || "") + '"\n';
   });
-  downloadFile(csv, "Sklad_Kontragenty_v6.csv", "text/csv;charset=utf-8;");
+  downloadFile(csv, "Sklad_Kontragenty_v6_1.csv", "text/csv;charset=utf-8;");
 });
 
 document.getElementById("btnExpKdTemplate").addEventListener("click", function() {
@@ -2010,7 +2015,7 @@ document.getElementById("btnExpKdTemplate").addEventListener("click", function()
 });
 
 document.getElementById("btnExpJson").addEventListener("click", function() {
-  downloadFile(JSON.stringify(state, null, 2), "SkladPro_Backup_v6.json", "application/json");
+  downloadFile(JSON.stringify(state, null, 2), "SkladPro_Backup_v6_1.json", "application/json");
 });
 
 document.getElementById("inpImpJson").addEventListener("change", function(e) {
