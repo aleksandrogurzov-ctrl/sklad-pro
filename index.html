@@ -9,7 +9,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon.svg">
-<title>СкладПро v8 — Мультисклад, КД-импорт и контрагенты</title>
+<title>СкладПро v9.2 — Мультисклад, КД-импорт и контрагенты</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -208,7 +208,7 @@
 <header>
   <div class="header-top">
     <div>
-      <h1>СкладПро v8</h1>
+      <h1>СкладПро v9.2</h1>
       <span class="sub" id="storageStatus">Офлайн-режим готов</span>
     </div>
     <div class="header-btns">
@@ -1068,7 +1068,7 @@ function addBomRowUI(selectedSku, qty) {
 
   var availableItems = wh.items.filter(function(i) {
     if (i.sku === currentEditingSku) return false;
-    if (cat === "Комплекты") return i.cat === "Готовые изделия" || i.cat === "Комплектующие";
+    if (cat === "Комплекты") return i.cat === "Готовые изделия" || i.cat === "Комплектующие" || i.cat === "Расходники";
     return i.cat === "Комплектующие" || i.cat === "Расходники" || i.cat === "Готовые изделия";
   });
 
@@ -1185,54 +1185,208 @@ function processParsedBomRows(rowsArray, fileName) {
   }
 }
 
-function parseDelimitedText(text) {
-  var lines = text.split(/\r?\n/).map(function(l) { return l.trim(); }).filter(Boolean);
-  if (lines.length === 0) return [];
+function detectColumnMap(headerRow) {
+  var map = { sku: -1, name: -1, qty: -1, unit: -1, cat: -1, price: -1, min: -1, loc: -1, matchedCount: 0 };
+  if (!Array.isArray(headerRow)) return map;
 
-  var sep = lines[0].indexOf(";") !== -1 ? ";" : (lines[0].indexOf("	") !== -1 ? "	" : ",");
-  var parsed = [];
+  headerRow.forEach(function(cell, idx) {
+    var h = String(cell == null ? "" : cell).toLowerCase().trim();
+    if (!h || h === "№" || h === "no" || h === "n" || h.indexOf("№ п/п") !== -1) return;
 
-  lines.forEach(function(line, idx) {
-    var cols = line.split(sep).map(function(c) { return c.replace(/^"|"$/g, "").trim(); });
-    if (cols.length < 2) return;
-
-    var firstLower = cols[0].toLowerCase();
-    var secondLower = (cols[1] || "").toLowerCase();
-    if (idx === 0 && (firstLower.indexOf("артикул") !== -1 || firstLower.indexOf("sku") !== -1 || firstLower.indexOf("обозначение") !== -1 || secondLower.indexOf("наименование") !== -1 || firstLower === "№")) {
-      return;
-    }
-
-    var offset = (/^\d+$/.test(cols[0]) && cols.length >= 3) ? 1 : 0;
-    var c0 = cols[offset] || "";
-    var c1 = cols[offset + 1] || "";
-    var c2 = cols[offset + 2] || "";
-    var c3 = cols[offset + 3] || "";
-    var c4 = cols[offset + 4] || "";
-    var c5 = cols[offset + 5] || "";
-
-    if (cols.length - offset === 2 && !isNaN(parseFloat(c1))) {
-      parsed.push({ sku: "", name: c0, qty: parseFloat(c1), unit: "шт.", cat: "Комплектующие", price: 0 });
-    } else {
-      parsed.push({
-        sku: c0,
-        name: c1 || c0,
-        qty: parseFloat(c2) || 1,
-        unit: c3 || "шт.",
-        cat: c4 || "Комплектующие",
-        price: parseFloat(c5) || 0
-      });
+    if (map.sku === -1 && (
+      h.indexOf("артикул") !== -1 || h === "арт" || h.indexOf("арт.") !== -1 ||
+      h.indexOf("sku") !== -1 || h.indexOf("обозначение") !== -1 ||
+      h === "код" || h.indexOf("код товара") !== -1 || h.indexOf("код позиции") !== -1 ||
+      h.indexOf("part") !== -1 || h.indexOf("децимал") !== -1
+    )) {
+      map.sku = idx;
+      map.matchedCount++;
+    } else if (map.name === -1 && (
+      h.indexOf("наименование") !== -1 || h.indexOf("название") !== -1 ||
+      h.indexOf("позиция") !== -1 || h.indexOf("товар") !== -1 ||
+      h.indexOf("изделие") !== -1 || h.indexOf("деталь") !== -1 ||
+      h.indexOf("компонент") !== -1 || h.indexOf("материал") !== -1 ||
+      h === "name" || h === "title" || h.indexOf("описание") !== -1
+    )) {
+      map.name = idx;
+      map.matchedCount++;
+    } else if (map.qty === -1 && (
+      h.indexOf("количество") !== -1 || h.indexOf("кол-во") !== -1 ||
+      h.indexOf("кол.") !== -1 || h === "кол" || h.indexOf("остаток") !== -1 ||
+      h.indexOf("qty") !== -1 || h.indexOf("count") !== -1 || h.indexOf("шт") !== -1
+    )) {
+      map.qty = idx;
+      map.matchedCount++;
+    } else if (map.price === -1 && (
+      h.indexOf("цена") !== -1 || h.indexOf("стоимость") !== -1 ||
+      h.indexOf("прайс") !== -1 || h === "price" || h === "cost"
+    )) {
+      map.price = idx;
+      map.matchedCount++;
+    } else if (map.unit === -1 && (
+      h.indexOf("ед.") !== -1 || h.indexOf("единиц") !== -1 ||
+      h === "ед" || h === "unit" || h.indexOf("изм") !== -1
+    )) {
+      map.unit = idx;
+      map.matchedCount++;
+    } else if (map.cat === -1 && (
+      h.indexOf("категор") !== -1 || h.indexOf("группа") !== -1 ||
+      h.indexOf("раздел") !== -1 || h.indexOf("тип") !== -1 || h === "category"
+    )) {
+      map.cat = idx;
+      map.matchedCount++;
+    } else if (map.min === -1 && (
+      h.indexOf("мин") !== -1 || h.indexOf("неснижаем") !== -1 ||
+      h.indexOf("резерв") !== -1 || h.indexOf("порог") !== -1
+    )) {
+      map.min = idx;
+      map.matchedCount++;
+    } else if (map.loc === -1 && (
+      h.indexOf("место") !== -1 || h.indexOf("стеллаж") !== -1 ||
+      h.indexOf("полка") !== -1 || h.indexOf("ячейка") !== -1 ||
+      h.indexOf("хранен") !== -1 || h.indexOf("зона") !== -1 || h === "location"
+    )) {
+      map.loc = idx;
+      map.matchedCount++;
     }
   });
+
+  return map;
+}
+
+function parseNumberFlexible(val, fallback) {
+  if (val === undefined || val === null || String(val).trim() === "") return fallback;
+  var cleaned = String(val).replace(/\s+/g, "").replace(",", ".");
+  var num = parseFloat(cleaned);
+  return isNaN(num) ? fallback : num;
+}
+
+function mapRowsSmart(rows2D, defaultQty) {
+  var nonEmptyRows = rows2D.filter(function(r) {
+    return Array.isArray(r) && r.some(function(c) { return String(c == null ? "" : c).trim() !== ""; });
+  });
+  if (nonEmptyRows.length === 0) return [];
+
+  var headerRowIdx = -1;
+  var colMap = null;
+  var scanLimit = Math.min(5, nonEmptyRows.length);
+  for (var rIdx = 0; rIdx < scanLimit; rIdx++) {
+    var candidateMap = detectColumnMap(nonEmptyRows[rIdx]);
+    if (candidateMap.matchedCount >= 2 || (candidateMap.matchedCount === 1 && (candidateMap.name !== -1 || candidateMap.sku !== -1))) {
+      headerRowIdx = rIdx;
+      colMap = candidateMap;
+      break;
+    }
+  }
+
+  var parsed = [];
+  var startDataIdx = headerRowIdx !== -1 ? headerRowIdx + 1 : 0;
+
+  for (var i = startDataIdx; i < nonEmptyRows.length; i++) {
+    var cols = nonEmptyRows[i].map(function(c) { return String(c == null ? "" : c).trim(); });
+    if (cols.length < 1) continue;
+
+    if (headerRowIdx !== -1 && colMap) {
+      var skuVal = colMap.sku !== -1 ? (cols[colMap.sku] || "") : "";
+      var nameVal = colMap.name !== -1 ? (cols[colMap.name] || "") : "";
+      if (!skuVal && !nameVal) continue;
+
+      var lowCheck = (nameVal || skuVal).toLowerCase();
+      if (lowCheck === "итого" || lowCheck === "итого:" || lowCheck === "всего" || lowCheck === "всего:") continue;
+
+      var qtyVal = colMap.qty !== -1 ? parseNumberFlexible(cols[colMap.qty], defaultQty) : defaultQty;
+      var unitVal = colMap.unit !== -1 ? (cols[colMap.unit] || "шт.") : "шт.";
+      var catVal = colMap.cat !== -1 ? (cols[colMap.cat] || "Комплектующие") : "Комплектующие";
+      var priceVal = colMap.price !== -1 ? parseNumberFlexible(cols[colMap.price], 0) : 0;
+      var minVal = colMap.min !== -1 ? parseInt(parseNumberFlexible(cols[colMap.min], 5), 10) : 5;
+      var locVal = colMap.loc !== -1 ? (cols[colMap.loc] || "") : "";
+
+      parsed.push({
+        sku: skuVal,
+        name: nameVal || skuVal,
+        qty: qtyVal,
+        unit: unitVal || "шт.",
+        cat: catVal || "Комплектующие",
+        price: priceVal,
+        min: isNaN(minVal) ? 5 : minVal,
+        loc: locVal
+      });
+    } else {
+      if (cols.length < 2) continue;
+      var offset = (/^\d+$/.test(cols[0]) && cols.length >= 3) ? 1 : 0;
+      var c0 = cols[offset] || "";
+      var c1 = cols[offset + 1] || "";
+      var c2 = cols[offset + 2] || "";
+      var c3 = cols[offset + 3] || "";
+      var c4 = cols[offset + 4] || "";
+      var c5 = cols[offset + 5] || "";
+      var c6 = cols[offset + 6] || "";
+      var c7 = cols[offset + 7] || "";
+
+      if (cols.length - offset === 2 && !isNaN(parseNumberFlexible(c1, NaN))) {
+        parsed.push({ sku: "", name: c0, qty: parseNumberFlexible(c1, defaultQty), unit: "шт.", cat: "Комплектующие", price: 0, min: 5, loc: "" });
+      } else {
+        parsed.push({
+          sku: c0,
+          name: c1 || c0,
+          qty: c2 !== "" ? parseNumberFlexible(c2, defaultQty) : defaultQty,
+          unit: c3 || "шт.",
+          cat: c4 || "Комплектующие",
+          price: c5 !== "" ? parseNumberFlexible(c5, 0) : 0,
+          min: c6 !== "" ? parseInt(parseNumberFlexible(c6, 5), 10) : 5,
+          loc: c7 || ""
+        });
+      }
+    }
+  }
   return parsed;
 }
 
+function splitCsvLineRespectingQuotes(line, sep) {
+  var result = [];
+  var cur = "";
+  var inQuotes = false;
+  for (var i = 0; i < line.length; i++) {
+    var ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === sep && !inQuotes) {
+      result.push(cur.trim());
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  result.push(cur.trim());
+  return result;
+}
 
-function loadSheetJsAndRun(callback) {
+function splitTextToRows2D(text) {
+  var lines = text.split(/\r?\n/).map(function(l) { return l.trim(); }).filter(Boolean);
+  if (lines.length === 0) return [];
+  var sample = lines.slice(0, 5).join("\n");
+  var sep = sample.indexOf(";") !== -1 ? ";" : (sample.indexOf("\t") !== -1 ? "\t" : ",");
+  return lines.map(function(line) {
+    return splitCsvLineRespectingQuotes(line, sep);
+  });
+}
+
+function parseDelimitedText(text) {
+  return mapRowsSmart(splitTextToRows2D(text), 1);
+}
+
+function loadSheetJsAndRun(callback, onFail) {
   if (typeof XLSX !== "undefined") return callback();
   var s = document.createElement("script");
   s.src = "https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js";
   s.onload = function() { callback(); };
   s.onerror = function() {
+    if (typeof onFail === "function") onFail();
     alert("Нет доступа к серверу Excel-библиотеки (офлайн-режим). Сохраните файл в Excel как CSV (разделители — запятые) и загрузите его — CSV работает полностью без интернета.");
   };
   document.head.appendChild(s);
@@ -1246,43 +1400,22 @@ document.getElementById("inpBomFile").addEventListener("change", function(e) {
 
   if (ext === "xlsx" || ext === "xls") {
     loadSheetJsAndRun(function() {
-    var reader = new FileReader();
-    reader.onload = function(ev) {
-      try {
-        var data = new Uint8Array(ev.target.result);
-        var wb = XLSX.read(data, { type: "array" });
-        var firstSheet = wb.Sheets[wb.SheetNames[0]];
-        var jsonRows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
-        var mapped = [];
-        jsonRows.forEach(function(cols, idx) {
-          if (!cols || cols.length < 2) return;
-          var c0 = String(cols[0] || "").trim();
-          var c1 = String(cols[1] || "").trim();
-          if (idx === 0 && (c0.toLowerCase().indexOf("артикул") !== -1 || c0.toLowerCase().indexOf("обозначение") !== -1 || c1.toLowerCase().indexOf("наименование") !== -1)) {
-            return;
-          }
-          var offset = (/^\d+$/.test(c0) && cols.length >= 3) ? 1 : 0;
-          if (cols.length - offset === 2 && !isNaN(parseFloat(cols[offset + 1]))) {
-            mapped.push({ sku: "", name: cols[offset], qty: cols[offset + 1], unit: "шт.", cat: "Комплектующие", price: 0 });
-          } else {
-            mapped.push({
-              sku: cols[offset],
-              name: cols[offset + 1],
-              qty: cols[offset + 2] || 1,
-              unit: cols[offset + 3] || "шт.",
-              cat: cols[offset + 4] || "Комплектующие",
-              price: cols[offset + 5] || 0
-            });
-          }
-        });
-        processParsedBomRows(mapped, fileName);
-      } catch (err) {
-        alert("Ошибка при чтении Excel-файла: " + err.message);
-      }
-      e.target.value = "";
-    };
-    reader.readAsArrayBuffer(file);
-    });
+      var reader = new FileReader();
+      reader.onload = function(ev) {
+        try {
+          var data = new Uint8Array(ev.target.result);
+          var wb = XLSX.read(data, { type: "array" });
+          var firstSheet = wb.Sheets[wb.SheetNames[0]];
+          var jsonRows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
+          var mapped = mapRowsSmart(jsonRows, 1);
+          processParsedBomRows(mapped, fileName);
+        } catch (err) {
+          alert("Ошибка при чтении Excel-файла: " + err.message);
+        }
+        e.target.value = "";
+      };
+      reader.readAsArrayBuffer(file);
+    }, function() { e.target.value = ""; });
   } else if (ext === "json") {
     var readerJson = new FileReader();
     readerJson.onload = function(ev) {
@@ -1397,50 +1530,12 @@ function processParsedStockRows(rowsArray, fileName, forcedCat) {
       "• Оприходовано единиц на склад: " + totalAddedQty
     );
   } else {
-    alert("Не удалось распознать позиции в файле. Проверьте столбцы: Артикул, Наименование, Количество, Ед. изм., Категория, Цена, Мин. запас, Место хранения.");
+    alert("Не удалось распознать позиции в файле. Проверьте, что в шапке таблицы есть хотя бы «Наименование» или «Артикул».");
   }
 }
 
 function parseStockDelimitedText(text) {
-  var lines = text.split(/\r?\n/).map(function(l) { return l.trim(); }).filter(Boolean);
-  if (lines.length === 0) return [];
-  var sep = lines[0].indexOf(";") !== -1 ? ";" : (lines[0].indexOf("	") !== -1 ? "	" : ",");
-  var parsed = [];
-
-  lines.forEach(function(line, idx) {
-    var cols = line.split(sep).map(function(c) { return c.replace(/^"|"$/g, "").trim(); });
-    if (cols.length < 2) return;
-    var firstLower = cols[0].toLowerCase();
-    var secondLower = (cols[1] || "").toLowerCase();
-    if (idx === 0 && (firstLower.indexOf("артикул") !== -1 || firstLower.indexOf("sku") !== -1 || firstLower.indexOf("код") !== -1 || secondLower.indexOf("наименование") !== -1 || firstLower === "№")) {
-      return;
-    }
-    var offset = (/^\d+$/.test(cols[0]) && cols.length >= 3) ? 1 : 0;
-    var c0 = cols[offset] || "";
-    var c1 = cols[offset + 1] || "";
-    var c2 = cols[offset + 2] || "";
-    var c3 = cols[offset + 3] || "";
-    var c4 = cols[offset + 4] || "";
-    var c5 = cols[offset + 5] || "";
-    var c6 = cols[offset + 6] || "";
-    var c7 = cols[offset + 7] || "";
-
-    if (cols.length - offset === 2 && !isNaN(parseFloat(c1))) {
-      parsed.push({ sku: "", name: c0, qty: parseFloat(c1), unit: "шт.", cat: "Комплектующие", price: 0, min: 5, loc: "" });
-    } else {
-      parsed.push({
-        sku: c0,
-        name: c1 || c0,
-        qty: c2 !== "" ? parseFloat(c2) : 0,
-        unit: c3 || "шт.",
-        cat: c4 || "Комплектующие",
-        price: c5 !== "" ? parseFloat(c5) : 0,
-        min: c6 !== "" ? parseInt(c6, 10) : 5,
-        loc: c7 || ""
-      });
-    }
-  });
-  return parsed;
+  return mapRowsSmart(splitTextToRows2D(text), 0);
 }
 
 function handleStockFileUpload(e, forcedCat) {
@@ -1451,45 +1546,22 @@ function handleStockFileUpload(e, forcedCat) {
 
   if (ext === "xlsx" || ext === "xls") {
     loadSheetJsAndRun(function() {
-    var reader = new FileReader();
-    reader.onload = function(ev) {
-      try {
-        var data = new Uint8Array(ev.target.result);
-        var wb = XLSX.read(data, { type: "array" });
-        var firstSheet = wb.Sheets[wb.SheetNames[0]];
-        var jsonRows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
-        var mapped = [];
-        jsonRows.forEach(function(cols, idx) {
-          if (!cols || cols.length < 2) return;
-          var c0 = String(cols[0] || "").trim();
-          var c1 = String(cols[1] || "").trim();
-          if (idx === 0 && (c0.toLowerCase().indexOf("артикул") !== -1 || c0.toLowerCase().indexOf("sku") !== -1 || c1.toLowerCase().indexOf("наименование") !== -1 || c0 === "№")) {
-            return;
-          }
-          var offset = (/^\d+$/.test(c0) && cols.length >= 3) ? 1 : 0;
-          if (cols.length - offset === 2 && !isNaN(parseFloat(cols[offset + 1]))) {
-            mapped.push({ sku: "", name: cols[offset], qty: cols[offset + 1], unit: "шт.", cat: "Комплектующие", price: 0, min: 5, loc: "" });
-          } else {
-            mapped.push({
-              sku: cols[offset],
-              name: cols[offset + 1],
-              qty: cols[offset + 2] !== undefined ? cols[offset + 2] : 0,
-              unit: cols[offset + 3] || "шт.",
-              cat: cols[offset + 4] || "Комплектующие",
-              price: cols[offset + 5] !== undefined ? cols[offset + 5] : 0,
-              min: cols[offset + 6] !== undefined ? cols[offset + 6] : 5,
-              loc: cols[offset + 7] || ""
-            });
-          }
-        });
-        processParsedStockRows(mapped, fileName, forcedCat);
-      } catch (err) {
-        alert("Ошибка при чтении Excel-файла: " + err.message);
-      }
-      e.target.value = "";
-    };
-    reader.readAsArrayBuffer(file);
-    });
+      var reader = new FileReader();
+      reader.onload = function(ev) {
+        try {
+          var data = new Uint8Array(ev.target.result);
+          var wb = XLSX.read(data, { type: "array" });
+          var firstSheet = wb.Sheets[wb.SheetNames[0]];
+          var jsonRows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
+          var mapped = mapRowsSmart(jsonRows, 0);
+          processParsedStockRows(mapped, fileName, forcedCat);
+        } catch (err) {
+          alert("Ошибка при чтении Excel-файла: " + err.message);
+        }
+        e.target.value = "";
+      };
+      reader.readAsArrayBuffer(file);
+    }, function() { e.target.value = ""; });
   } else {
     var readerTxt = new FileReader();
     readerTxt.onload = function(ev) {
@@ -2124,7 +2196,7 @@ document.getElementById("btnExpStock").addEventListener("click", function() {
     var bomStr = (i.bom && i.bom.length) ? i.bom.map(function(b) { return b.sku + "x" + b.qty; }).join(", ") : "";
     csv += '"' + wh.name + '";' + i.sku + ';"' + i.name + '";' + i.cat + ';' + i.unit + ';' + i.qty + ';' + i.min + ';' + i.price + ';' + (i.qty * i.price) + ';"' + (i.loc || "") + '";"' + bomStr + '"\n';
   });
-  downloadFile(csv, "Sklad_Ostatki_v8.csv", "text/csv;charset=utf-8;");
+  downloadFile(csv, "Sklad_Ostatki_v9_2.csv", "text/csv;charset=utf-8;");
 });
 
 document.getElementById("btnExpLog").addEventListener("click", function() {
@@ -2133,7 +2205,7 @@ document.getElementById("btnExpLog").addEventListener("click", function() {
   wh.logs.forEach(function(l) {
     csv += '"' + wh.name + '";' + l.date + ';' + l.type + ';' + l.sku + ';"' + l.name + '";' + l.qty + ';"' + (l.note || "") + '"\n';
   });
-  downloadFile(csv, "Sklad_Zhurnal_v8.csv", "text/csv;charset=utf-8;");
+  downloadFile(csv, "Sklad_Zhurnal_v9_2.csv", "text/csv;charset=utf-8;");
 });
 
 document.getElementById("btnExpPartners").addEventListener("click", function() {
@@ -2141,7 +2213,7 @@ document.getElementById("btnExpPartners").addEventListener("click", function() {
   state.partners.forEach(function(p) {
     csv += p.type + ';"' + p.name + '";"' + (p.contact || "") + '";"' + (p.products || "") + '";"' + (p.note || "") + '"\n';
   });
-  downloadFile(csv, "Sklad_Kontragenty_v8.csv", "text/csv;charset=utf-8;");
+  downloadFile(csv, "Sklad_Kontragenty_v9_2.csv", "text/csv;charset=utf-8;");
 });
 
 document.getElementById("btnExpKdTemplate").addEventListener("click", function() {
@@ -2156,7 +2228,7 @@ document.getElementById("btnExpKdTemplate").addEventListener("click", function()
 });
 
 document.getElementById("btnExpJson").addEventListener("click", function() {
-  downloadFile(JSON.stringify(state, null, 2), "SkladPro_Backup_v8.json", "application/json");
+  downloadFile(JSON.stringify(state, null, 2), "SkladPro_Backup_v9_2.json", "application/json");
 });
 
 document.getElementById("inpImpJson").addEventListener("change", function(e) {

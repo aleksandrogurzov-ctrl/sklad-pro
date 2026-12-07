@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sklad-pro-pwa-v8';
+const CACHE_NAME = 'sklad-pro-pwa-v9-2';
 const ASSETS = [
   './',
   './index.html',
