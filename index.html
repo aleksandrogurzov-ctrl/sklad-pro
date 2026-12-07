@@ -9,7 +9,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon.svg">
-<title>СкладПро v9.2 — Мультисклад, КД-импорт и контрагенты</title>
+<title>СкладПро v10.1 — Мультисклад, КД-импорт и контрагенты</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -208,10 +208,11 @@
 <header>
   <div class="header-top">
     <div>
-      <h1>СкладПро v9.2</h1>
+      <h1>СкладПро v10.1</h1>
       <span class="sub" id="storageStatus">Офлайн-режим готов</span>
     </div>
     <div class="header-btns">
+      <button type="button" class="btn-sm" id="btnUndoTop" disabled style="opacity:0.5;" title="Отменить последнее действие">↩️ Назад</button>
       <button type="button" class="btn-sm install hidden" id="btnInstallApp">📲 Установить</button>
       <button type="button" class="btn-sm" id="btnOpenBackup">Excel / КД / Очистка</button>
     </div>
@@ -262,7 +263,7 @@
         <button type="button" class="chip" data-cat="Дефицит">⚠️ Дефицит</button>
       </div>
     </div>
-    <div id="catUploadBar" class="hidden" style="background:#eff6ff; border:1px dashed #93c5fd; border-radius:10px; padding:10px 12px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;"><div><div id="catUploadTitle" style="font-size:13px; font-weight:700; color:#1d4ed8;">Загрузить список комплектующих из файла</div><div style="font-size:11px; color:#475569;">Excel (.xlsx, .xls), CSV или TXT — все позиции из файла попадут в эту категорию</div></div><div style="display:flex; gap:6px; align-items:center;"><button type="button" class="btn-op btn-edit" id="btnCatTemplate" style="padding:8px 10px;">📄 Шаблон</button><label class="btn-op btn-ship" style="cursor:pointer; padding:8px 12px;">📥 Загрузить файл<input type="file" id="inpCatStockFile" accept=".xlsx,.xls,.csv,.txt" style="display:none;"></label></div></div><div class="item-list" id="stockList"></div>
+    <div id="catUploadBar" style="background:#eff6ff; border:1px dashed #93c5fd; border-radius:10px; padding:10px 12px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;"><div id="catUploadInfo"><div id="catUploadTitle" style="font-size:13px; font-weight:700; color:#1d4ed8;">Категория: Все позиции склада</div><div id="catUploadSub" style="font-size:11px; color:#475569;">Офлайн-работа • Кнопка «Назад» отменяет последнюю загрузку или изменение</div></div><div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;"><button type="button" class="btn-op btn-edit" id="btnCatUndo" disabled style="padding:8px 11px; opacity:0.55;" title="Отменить последнее действие в категории">↩️ Назад</button><button type="button" class="btn-op btn-edit hidden" id="btnCatTemplate" style="padding:8px 10px;">📄 Шаблон</button><label class="btn-op btn-ship hidden" id="lblCatUploadFile" style="cursor:pointer; padding:8px 12px;">📥 Загрузить файл<input type="file" id="inpCatStockFile" accept=".xlsx,.xls,.csv,.txt" style="display:none;"></label></div></div><div class="item-list" id="stockList"></div>
   </div>
 
   <!-- TAB 2: ЖУРНАЛ -->
@@ -448,14 +449,41 @@
     </div>
 
     <div class="bom-editor hidden" id="bomSection">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
         <label style="font-size:12px; font-weight:700; color:var(--purple);" id="bomSectionTitle">Состав (Комплектация):</label>
-        <button type="button" class="btn-op btn-build" id="btnAddBomRow">+ Компонент</button>
+        <div style="display:flex; gap:5px; flex-wrap:wrap;">
+          <button type="button" class="btn-op btn-edit" id="btnUndoBom" disabled style="padding:6px 9px; opacity:0.55;" title="Вернуть предыдущий состав">↩️ Назад</button>
+          <button type="button" class="btn-op btn-del" id="btnClearBomRows" style="padding:6px 9px;" title="Очистить весь состав, не удаляя изделие">🧹 Очистить</button>
+          <button type="button" class="btn-op btn-build" id="btnAddBomRow" style="padding:6px 9px;">+ Из списка</button>
+          <button type="button" class="btn-op btn-in" id="btnToggleManualBom" style="padding:6px 9px;">✍️ Вручную</button>
+        </div>
+      </div>
+
+      <!-- Форма ручного ввода нового компонента прямо в состав -->
+      <div id="manualBomBox" class="hidden" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:10px; margin-bottom:10px;">
+        <div style="font-size:12px; font-weight:700; color:#0f172a; margin-bottom:6px;">✍️ Добавить компонент вручную в состав (и на склад):</div>
+        <div style="display:flex; gap:6px; margin-bottom:6px;">
+          <input type="text" id="manBomName" placeholder="Наименование (обязательно)" style="flex:2; padding:7px; border:1px solid var(--border); border-radius:6px; font-size:13px;">
+          <input type="text" id="manBomSku" placeholder="Артикул (авто)" style="flex:1; padding:7px; border:1px solid var(--border); border-radius:6px; font-size:13px;">
+        </div>
+        <div style="display:flex; gap:6px; margin-bottom:8px;">
+          <input type="number" id="manBomQty" min="1" value="1" placeholder="Кол-во" title="Количество в изделии" style="width:72px; padding:7px; border:1px solid var(--border); border-radius:6px; font-size:13px; text-align:center;">
+          <select id="manBomCat" style="flex:1; padding:7px; border:1px solid var(--border); border-radius:6px; font-size:13px; background:#fff;">
+            <option value="Комплектующие">Комплектующие</option>
+            <option value="Расходники">Расходники</option>
+            <option value="Готовые изделия">Готовые изделия</option>
+          </select>
+          <input type="number" id="manBomPrice" min="0" value="0" placeholder="Цена ₽" title="Цена за 1 ед." style="width:85px; padding:7px; border:1px solid var(--border); border-radius:6px; font-size:13px;">
+        </div>
+        <div style="display:flex; gap:6px; justify-content:flex-end;">
+          <button type="button" class="btn-op btn-edit" id="btnCancelManualBom" style="padding:6px 10px;">Скрыть</button>
+          <button type="button" class="btn-op btn-in" id="btnConfirmManualBom" style="padding:6px 12px;">+ Добавить в состав</button>
+        </div>
       </div>
 
       <label class="file-drop-box">
-        <strong>📄 Загрузить состав из файла КД (.xlsx, .csv, .txt, .json)</strong>
-        <span>Автоматически подтянет позиции в состав и добавит новые на склад</span>
+        <strong>📄 Загрузить состав из файла КД (.xlsx, .xls, .csv, .txt, .json)</strong>
+        <span>Работает офлайн • Автоматически подтянет позиции и создаст новые на складе</span>
         <input type="file" id="inpBomFile" accept=".xlsx,.xls,.csv,.txt,.json" style="display:none;">
       </label>
 
@@ -1016,6 +1044,7 @@ function clearCurrentWarehouseAction() {
   if (!confirm("Подтвердите окончательное удаление всех товаров со склада «" + wh.name + "». Отменить это действие будет невозможно (если не сохранена копия JSON).")) {
     return;
   }
+  pushUndoSnapshot("Очистка склада: " + wh.name);
   var countRemoved = wh.items.length;
   var now = new Date().toLocaleString("ru-RU", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" });
   wh.items = [];
@@ -1090,14 +1119,129 @@ function addBomRowUI(selectedSku, qty) {
     '<button type="button" class="btn-op btn-del" style="padding:6px 9px;">✕</button>';
 
   row.querySelector("button").addEventListener("click", function() {
+    pushBomUndoSnapshot();
     row.remove();
     recalcBomHint();
   });
-  row.querySelector("select").addEventListener("change", recalcBomHint);
+  row.querySelector("select").addEventListener("change", function() {
+    pushBomUndoSnapshot();
+    recalcBomHint();
+  });
   row.querySelector("input").addEventListener("input", recalcBomHint);
   container.appendChild(row);
   recalcBomHint();
 }
+
+var bomUndoStack = [];
+
+function getCurrentBomEditorArray() {
+  var arr = [];
+  document.querySelectorAll("#bomRowsContainer .bom-row").forEach(function(r) {
+    var bSku = r.querySelector(".bom-sku-sel").value;
+    var bQty = parseInt(r.querySelector(".bom-qty-inp").value, 10) || 1;
+    if (bSku && bQty > 0) arr.push({ sku: bSku, qty: bQty });
+  });
+  return arr;
+}
+
+function updateBomUndoBtnUI() {
+  var btn = document.getElementById("btnUndoBom");
+  if (!btn) return;
+  var has = bomUndoStack.length > 0;
+  btn.disabled = !has;
+  btn.style.opacity = has ? "1" : "0.55";
+  btn.textContent = has ? ("↩️ Назад (" + bomUndoStack.length + ")") : "↩️ Назад";
+}
+
+function pushBomUndoSnapshot() {
+  bomUndoStack.push(JSON.stringify(getCurrentBomEditorArray()));
+  if (bomUndoStack.length > 20) bomUndoStack.shift();
+  updateBomUndoBtnUI();
+}
+
+function restoreBomEditorFromArray(arr) {
+  var container = document.getElementById("bomRowsContainer");
+  container.innerHTML = "";
+  arr.forEach(function(b) { addBomRowUI(b.sku, b.qty); });
+  recalcBomHint();
+}
+
+document.getElementById("btnUndoBom").addEventListener("click", function() {
+  if (bomUndoStack.length === 0) return;
+  var prevJson = bomUndoStack.pop();
+  updateBomUndoBtnUI();
+  restoreBomEditorFromArray(JSON.parse(prevJson));
+});
+
+document.getElementById("btnClearBomRows").addEventListener("click", function() {
+  var current = getCurrentBomEditorArray();
+  if (current.length === 0) return;
+  pushBomUndoSnapshot();
+  document.getElementById("bomRowsContainer").innerHTML = "";
+  recalcBomHint();
+});
+
+document.getElementById("btnToggleManualBom").addEventListener("click", function() {
+  var box = document.getElementById("manualBomBox");
+  box.classList.toggle("hidden");
+  if (!box.classList.contains("hidden")) {
+    document.getElementById("manBomName").focus();
+  }
+});
+
+document.getElementById("btnCancelManualBom").addEventListener("click", function() {
+  document.getElementById("manualBomBox").classList.add("hidden");
+});
+
+document.getElementById("btnConfirmManualBom").addEventListener("click", function() {
+  var wh = getActiveWh();
+  var name = document.getElementById("manBomName").value.trim();
+  var rawSku = document.getElementById("manBomSku").value.trim();
+  var qty = parseInt(document.getElementById("manBomQty").value, 10) || 1;
+  var cat = document.getElementById("manBomCat").value || "Комплектующие";
+  var price = parseFloat(document.getElementById("manBomPrice").value) || 0;
+
+  if (!name && !rawSku) return alert("Введите наименование или артикул компонента");
+  if (qty <= 0) qty = 1;
+
+  pushBomUndoSnapshot();
+
+  // Search existing on warehouse by SKU or Name
+  var existing = null;
+  if (rawSku) existing = wh.items.find(function(i) { return i.sku.toLowerCase() === rawSku.toLowerCase(); });
+  if (!existing && name) existing = wh.items.find(function(i) { return i.name.toLowerCase() === name.toLowerCase(); });
+
+  if (!existing) {
+    pushUndoSnapshot("Добавление компонента вручную: " + (name || rawSku));
+    var prefix = cat === "Расходники" ? "EXP-" : (cat === "Готовые изделия" ? "PRD-" : "CMP-");
+    var newSku = rawSku || (prefix + (wh.items.length + 101));
+    while (wh.items.some(function(i) { return i.sku.toLowerCase() === newSku.toLowerCase(); })) {
+      newSku += "-1";
+    }
+    existing = {
+      sku: newSku,
+      name: name || newSku,
+      cat: cat,
+      unit: "шт.",
+      qty: 0,
+      min: 5,
+      price: price,
+      loc: "",
+      bom: []
+    };
+    wh.items.push(existing);
+    saveState();
+    renderStock();
+  }
+
+  addBomRowUI(existing.sku, qty);
+  document.getElementById("manBomName").value = "";
+  document.getElementById("manBomSku").value = "";
+  document.getElementById("manBomQty").value = "1";
+  document.getElementById("manBomPrice").value = "0";
+  document.getElementById("manualBomBox").classList.add("hidden");
+});
+
 
 function recalcBomHint() {
   var wh = getActiveWh();
@@ -1115,6 +1259,8 @@ function recalcBomHint() {
 }
 
 function processParsedBomRows(rowsArray, fileName) {
+  pushBomUndoSnapshot();
+  pushUndoSnapshot("Загрузка состава КД: " + fileName);
   var wh = getActiveWh();
   var currentEditingSku = document.getElementById("editOriginalSku").value;
   var addedToBom = 0;
@@ -1376,6 +1522,236 @@ function splitTextToRows2D(text) {
   });
 }
 
+
+// --- UNDO ("НАЗАД") HISTORY STACK ---
+var undoStack = [];
+var MAX_UNDO_STEPS = 25;
+
+function pushUndoSnapshot(label) {
+  try {
+    undoStack.push({
+      label: label || "Действие",
+      snapshot: JSON.stringify(state)
+    });
+    if (undoStack.length > MAX_UNDO_STEPS) undoStack.shift();
+    updateUndoButtonsUI();
+  } catch (e) {}
+}
+
+function updateUndoButtonsUI() {
+  var hasUndo = undoStack.length > 0;
+  var topBtn = document.getElementById("btnUndoTop");
+  var catBtn = document.getElementById("btnCatUndo");
+  var lastLabel = hasUndo ? ("Отменить: " + undoStack[undoStack.length - 1].label) : "Нет действий для отмены";
+  if (topBtn) {
+    topBtn.disabled = !hasUndo;
+    topBtn.style.opacity = hasUndo ? "1" : "0.5";
+    topBtn.textContent = hasUndo ? ("↩️ Назад (" + undoStack.length + ")") : "↩️ Назад";
+    topBtn.title = lastLabel;
+  }
+  if (catBtn) {
+    catBtn.disabled = !hasUndo;
+    catBtn.style.opacity = hasUndo ? "1" : "0.55";
+    catBtn.textContent = hasUndo ? ("↩️ Назад (" + undoStack.length + ")") : "↩️ Назад";
+    catBtn.title = lastLabel;
+  }
+}
+
+function performGlobalUndo() {
+  if (undoStack.length === 0) return;
+  var entry = undoStack.pop();
+  try {
+    state = normalizeState(JSON.parse(entry.snapshot));
+    saveState();
+    renderStock();
+    if (activeTab === "log") renderLogs();
+    if (activeTab === "ship") renderShips();
+    if (activeTab === "partners") renderPartners();
+    updateUndoButtonsUI();
+  } catch (e) {
+    alert("Не удалось выполнить откат действия");
+  }
+}
+
+document.getElementById("btnUndoTop").addEventListener("click", performGlobalUndo);
+document.getElementById("btnCatUndo").addEventListener("click", performGlobalUndo);
+
+// --- BUILT-IN OFFLINE XLSX (OOXML ZIP+XML) READER ---
+// Allows reading .xlsx files 100% offline without external CDN!
+function readU16LE(u8, off) { return u8[off] | (u8[off + 1] << 8); }
+function readU32LE(u8, off) { return (u8[off] | (u8[off + 1] << 8) | (u8[off + 2] << 16) | (u8[off + 3] << 24)) >>> 0; }
+
+function inflateRawAsync(compressedU8) {
+  if (typeof DecompressionStream !== "undefined") {
+    var ds = new DecompressionStream("deflate-raw");
+    var writer = ds.writable.getWriter();
+    writer.write(compressedU8);
+    writer.close();
+    return new Response(ds.readable).arrayBuffer().then(function(ab) { return new Uint8Array(ab); });
+  }
+  return Promise.reject(new Error("DecompressionStream unavailable"));
+}
+
+function unzipEntriesAsync(arrayBuffer) {
+  var u8 = new Uint8Array(arrayBuffer);
+  // Locate End of Central Directory (EOCD) signature 0x06054b50
+  var eocdOff = -1;
+  for (var i = u8.length - 22; i >= Math.max(0, u8.length - 65558); i--) {
+    if (u8[i] === 0x50 && u8[i+1] === 0x4b && u8[i+2] === 0x05 && u8[i+3] === 0x06) {
+      eocdOff = i;
+      break;
+    }
+  }
+  if (eocdOff === -1) return Promise.reject(new Error("Not a valid ZIP/XLSX archive"));
+
+  var cdOffset = readU32LE(u8, eocdOff + 16);
+  var totalEntries = readU16LE(u8, eocdOff + 10);
+  var pos = cdOffset;
+  var decoder = new TextDecoder("utf-8");
+  var files = {};
+  var tasks = [];
+
+  for (var e = 0; e < totalEntries; e++) {
+    if (readU32LE(u8, pos) !== 0x02014b50) break;
+    var method = readU16LE(u8, pos + 10);
+    var compSize = readU32LE(u8, pos + 20);
+    var nameLen = readU16LE(u8, pos + 28);
+    var extraLen = readU16LE(u8, pos + 30);
+    var commentLen = readU16LE(u8, pos + 32);
+    var localHeaderOff = readU32LE(u8, pos + 42);
+    var fileName = decoder.decode(u8.subarray(pos + 46, pos + 46 + nameLen));
+    pos += 46 + nameLen + extraLen + commentLen;
+
+    if (fileName.endsWith("/")) continue;
+    var lhNameLen = readU16LE(u8, localHeaderOff + 26);
+    var lhExtraLen = readU16LE(u8, localHeaderOff + 28);
+    var dataStart = localHeaderOff + 30 + lhNameLen + lhExtraLen;
+    var compData = u8.subarray(dataStart, dataStart + compSize);
+
+    (function(fn, m, cd) {
+      if (m === 0) {
+        files[fn] = decoder.decode(cd);
+      } else if (m === 8) {
+        tasks.push(
+          inflateRawAsync(cd).then(function(rawBytes) {
+            files[fn] = decoder.decode(rawBytes);
+          })
+        );
+      }
+    })(fileName, method, compData);
+  }
+
+  return Promise.all(tasks).then(function() { return files; });
+}
+
+function colLettersToIndex(letters) {
+  var idx = 0;
+  for (var i = 0; i < letters.length; i++) {
+    idx = idx * 26 + (letters.charCodeAt(i) - 64);
+  }
+  return idx - 1;
+}
+
+function parseXlsxOfflineAsync(arrayBuffer) {
+  return unzipEntriesAsync(arrayBuffer).then(function(files) {
+    var parser = new DOMParser();
+    var sharedStrings = [];
+    if (files["xl/sharedStrings.xml"]) {
+      var ssDoc = parser.parseFromString(files["xl/sharedStrings.xml"], "application/xml");
+      var siNodes = ssDoc.getElementsByTagName("si");
+      for (var i = 0; i < siNodes.length; i++) {
+        var tNodes = siNodes[i].getElementsByTagName("t");
+        var txt = "";
+        for (var j = 0; j < tNodes.length; j++) txt += tNodes[j].textContent || "";
+        sharedStrings.push(txt);
+      }
+    }
+
+    // Find first worksheet XML
+    var sheetPath = files["xl/worksheets/sheet1.xml"] ? "xl/worksheets/sheet1.xml" : null;
+    if (!sheetPath) {
+      var keys = Object.keys(files).filter(function(k) { return k.indexOf("xl/worksheets/sheet") === 0 && k.endsWith(".xml"); }).sort();
+      if (keys.length > 0) sheetPath = keys[0];
+    }
+    if (!sheetPath) throw new Error("В книге Excel не найдено ни одного листа");
+
+    var sheetDoc = parser.parseFromString(files[sheetPath], "application/xml");
+    var rowNodes = sheetDoc.getElementsByTagName("row");
+    var rows2D = [];
+
+    for (var r = 0; r < rowNodes.length; r++) {
+      var cNodes = rowNodes[r].getElementsByTagName("c");
+      var rowArr = [];
+      for (var c = 0; c < cNodes.length; c++) {
+        var cell = cNodes[c];
+        var ref = cell.getAttribute("r") || "";
+        var letters = ref.replace(/[0-9]/g, "");
+        var colIdx = letters ? colLettersToIndex(letters) : rowArr.length;
+        var cellType = cell.getAttribute("t") || "";
+        var val = "";
+
+        if (cellType === "inlineStr") {
+          var isT = cell.getElementsByTagName("t");
+          for (var k = 0; k < isT.length; k++) val += isT[k].textContent || "";
+        } else {
+          var vNode = cell.getElementsByTagName("v")[0];
+          if (vNode) {
+            var rawV = vNode.textContent || "";
+            if (cellType === "s") {
+              var ssIdx = parseInt(rawV, 10);
+              val = (!isNaN(ssIdx) && sharedStrings[ssIdx] !== undefined) ? sharedStrings[ssIdx] : rawV;
+            } else {
+              val = rawV;
+            }
+          }
+        }
+        rowArr[colIdx] = val;
+      }
+      rows2D.push(rowArr);
+    }
+    return rows2D;
+  });
+}
+
+function readExcelFileOfflineFirst(file, onSuccess, onError) {
+  var reader = new FileReader();
+  reader.onload = function(ev) {
+    var buf = ev.target.result;
+    parseXlsxOfflineAsync(buf).then(function(rows2D) {
+      onSuccess(rows2D);
+    }).catch(function(offlineErr) {
+      // Fallback to SheetJS (for legacy .xls binary format or older browsers)
+      if (typeof XLSX !== "undefined") {
+        try {
+          var data = new Uint8Array(buf);
+          var wb = XLSX.read(data, { type: "array" });
+          var firstSheet = wb.Sheets[wb.SheetNames[0]];
+          var jsonRows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
+          onSuccess(jsonRows);
+        } catch (e2) {
+          onError(e2);
+        }
+      } else {
+        loadSheetJsAndRun(function() {
+          try {
+            var data = new Uint8Array(buf);
+            var wb = XLSX.read(data, { type: "array" });
+            var firstSheet = wb.Sheets[wb.SheetNames[0]];
+            var jsonRows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
+            onSuccess(jsonRows);
+          } catch (e3) {
+            onError(e3);
+          }
+        }, function() {
+          onError(new Error("Старый формат .xls требует интернет при первом открытии. Пересохраните файл как .xlsx или .csv — они работают 100% офлайн."));
+        });
+      }
+    });
+  };
+  reader.onerror = function() { onError(new Error("Ошибка чтения файла с диска")); };
+  reader.readAsArrayBuffer(file);
+}
+
 function parseDelimitedText(text) {
   return mapRowsSmart(splitTextToRows2D(text), 1);
 }
@@ -1399,23 +1775,14 @@ document.getElementById("inpBomFile").addEventListener("change", function(e) {
   var ext = fileName.split(".").pop().toLowerCase();
 
   if (ext === "xlsx" || ext === "xls") {
-    loadSheetJsAndRun(function() {
-      var reader = new FileReader();
-      reader.onload = function(ev) {
-        try {
-          var data = new Uint8Array(ev.target.result);
-          var wb = XLSX.read(data, { type: "array" });
-          var firstSheet = wb.Sheets[wb.SheetNames[0]];
-          var jsonRows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
-          var mapped = mapRowsSmart(jsonRows, 1);
-          processParsedBomRows(mapped, fileName);
-        } catch (err) {
-          alert("Ошибка при чтении Excel-файла: " + err.message);
-        }
-        e.target.value = "";
-      };
-      reader.readAsArrayBuffer(file);
-    }, function() { e.target.value = ""; });
+    readExcelFileOfflineFirst(file, function(jsonRows) {
+      var mapped = mapRowsSmart(jsonRows, 1);
+      processParsedBomRows(mapped, fileName);
+      e.target.value = "";
+    }, function(err) {
+      alert("Ошибка при чтении Excel-файла: " + err.message);
+      e.target.value = "";
+    });
   } else if (ext === "json") {
     var readerJson = new FileReader();
     readerJson.onload = function(ev) {
@@ -1441,10 +1808,20 @@ document.getElementById("inpBomFile").addEventListener("change", function(e) {
 });
 
 // --- BULK STOCK IMPORT ---
+var CAT_PRIORITY = {
+  "Готовые изделия": 1,
+  "Комплекты": 2,
+  "Комплектующие": 3,
+  "Расходники": 4
+};
+
 function processParsedStockRows(rowsArray, fileName, forcedCat) {
   var wh = getActiveWh();
+  pushUndoSnapshot("Загрузка из файла: " + fileName);
+
   var addedCount = 0;
   var updatedCount = 0;
+  var skippedPriorityCount = 0;
   var totalAddedQty = 0;
   var now = new Date().toLocaleString("ru-RU", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" });
 
@@ -1470,6 +1847,9 @@ function processParsedStockRows(rowsArray, fileName, forcedCat) {
       else cat = "Комплектующие";
     }
 
+    var incomingPrio = CAT_PRIORITY[cat] || 3;
+
+    // Find any existing item matching SKU or Name across ALL categories on this warehouse
     var existing = null;
     if (rawSku) {
       existing = wh.items.find(function(i) { return i.sku.toLowerCase() === rawSku.toLowerCase(); });
@@ -1479,20 +1859,41 @@ function processParsedStockRows(rowsArray, fileName, forcedCat) {
     }
 
     if (existing) {
+      var existingPrio = CAT_PRIORITY[existing.cat] || 3;
+      // Priority rule: "Готовые изделия" (1) > "Комплекты" (2) > "Комплектующие" (3) > "Расходники" (4).
+      // If item already exists in a higher-priority category (e.g. "Готовые изделия") and accidentally appears
+      // in "Комплектующие" or "Расходники", DO NOT double-count it in total quantity!
+      if (existingPrio < incomingPrio) {
+        skippedPriorityCount++;
+        return;
+      }
+      // If importing into a higher-priority category (e.g. "Готовые изделия") while it was in a lower one,
+      // promote its category without creating a second card or double-counting
+      var wasPromoted = false;
+      if (incomingPrio < existingPrio) {
+        existing.cat = cat;
+        wasPromoted = true;
+      }
       if (qty > 0) {
-        existing.qty += qty;
-        totalAddedQty += qty;
-        wh.logs.push({
-          date: now, type: "Приход", sku: existing.sku, name: existing.name, qty: qty,
-          note: "Импорт из файла: " + fileName
-        });
+        if (wasPromoted && existing.qty === qty) {
+          // Same quantity already counted when accidentally loaded into lower category — do not double-count
+          skippedPriorityCount++;
+        } else {
+          existing.qty += qty;
+          totalAddedQty += qty;
+          wh.logs.push({
+            date: now, type: "Приход", sku: existing.sku, name: existing.name, qty: qty,
+            note: "Импорт из файла: " + fileName
+          });
+        }
       }
       if (price > 0) existing.price = price;
       if (loc) existing.loc = loc;
       if (entry.min !== undefined && entry.min !== "" && !isNaN(parseInt(entry.min, 10))) existing.min = minQty;
       updatedCount++;
     } else {
-      var newSku = rawSku || ("CMP-" + (wh.items.length + 101));
+      var prefix = cat === "Готовые изделия" ? "PRD-" : (cat === "Комплекты" ? "KIT-" : (cat === "Расходники" ? "EXP-" : "CMP-"));
+      var newSku = rawSku || (prefix + (wh.items.length + 101));
       while (wh.items.some(function(i) { return i.sku.toLowerCase() === newSku.toLowerCase(); })) {
         newSku += "-1";
       }
@@ -1519,17 +1920,22 @@ function processParsedStockRows(rowsArray, fileName, forcedCat) {
     }
   });
 
-  if (addedCount > 0 || updatedCount > 0) {
+  if (addedCount > 0 || updatedCount > 0 || skippedPriorityCount > 0) {
     saveState();
     renderStock();
     closeModal("backupModal");
-    alert(
+    var summaryMsg =
       "Загрузка на склад «" + wh.name + "» из «" + fileName + "» завершена!\n" +
       "• Добавлено новых позиций: " + addedCount + "\n" +
       "• Обновлено существующих позиций: " + updatedCount + "\n" +
-      "• Оприходовано единиц на склад: " + totalAddedQty
-    );
+      "• Оприходовано единиц на склад: " + totalAddedQty;
+    if (skippedPriorityCount > 0) {
+      summaryMsg += "\n• Пропущено дублей (приоритет «Готовые изделия» / старшей категории): " + skippedPriorityCount;
+    }
+    alert(summaryMsg);
   } else {
+    undoStack.pop();
+    updateUndoButtonsUI();
     alert("Не удалось распознать позиции в файле. Проверьте, что в шапке таблицы есть хотя бы «Наименование» или «Артикул».");
   }
 }
@@ -1545,23 +1951,14 @@ function handleStockFileUpload(e, forcedCat) {
   var ext = fileName.split(".").pop().toLowerCase();
 
   if (ext === "xlsx" || ext === "xls") {
-    loadSheetJsAndRun(function() {
-      var reader = new FileReader();
-      reader.onload = function(ev) {
-        try {
-          var data = new Uint8Array(ev.target.result);
-          var wb = XLSX.read(data, { type: "array" });
-          var firstSheet = wb.Sheets[wb.SheetNames[0]];
-          var jsonRows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
-          var mapped = mapRowsSmart(jsonRows, 0);
-          processParsedStockRows(mapped, fileName, forcedCat);
-        } catch (err) {
-          alert("Ошибка при чтении Excel-файла: " + err.message);
-        }
-        e.target.value = "";
-      };
-      reader.readAsArrayBuffer(file);
-    }, function() { e.target.value = ""; });
+    readExcelFileOfflineFirst(file, function(jsonRows) {
+      var mapped = mapRowsSmart(jsonRows, 0);
+      processParsedStockRows(mapped, fileName, forcedCat);
+      e.target.value = "";
+    }, function(err) {
+      alert("Ошибка при чтении Excel-файла: " + err.message);
+      e.target.value = "";
+    });
   } else {
     var readerTxt = new FileReader();
     readerTxt.onload = function(ev) {
@@ -1601,6 +1998,9 @@ function openOpModal(sku, type) {
 }
 
 function openItemModal(editSku) {
+  bomUndoStack = [];
+  updateBomUndoBtnUI();
+  document.getElementById("manualBomBox").classList.add("hidden");
   var wh = getActiveWh();
   var container = document.getElementById("bomRowsContainer");
   container.innerHTML = "";
@@ -1817,7 +2217,7 @@ document.getElementById("btnClearWhInsideModal").addEventListener("click", clear
 document.getElementById("searchInput").addEventListener("input", renderStock);
 document.getElementById("partnerSearch").addEventListener("input", renderPartners);
 document.getElementById("newCat").addEventListener("change", updateBomVisibility);
-document.getElementById("btnAddBomRow").addEventListener("click", function() { addBomRowUI(); });
+document.getElementById("btnAddBomRow").addEventListener("click", function() { pushBomUndoSnapshot(); addBomRowUI(); });
 document.getElementById("buildQty").addEventListener("input", updateBuildSummary);
 
 var UPLOADABLE_CATS = ["Комплектующие", "Расходники", "Готовые изделия", "Комплекты"];
@@ -1825,12 +2225,27 @@ var UPLOADABLE_CATS = ["Комплектующие", "Расходники", "Г
 function updateCatUploadBar() {
   var bar = document.getElementById("catUploadBar");
   var title = document.getElementById("catUploadTitle");
+  var sub = document.getElementById("catUploadSub");
+  var btnTpl = document.getElementById("btnCatTemplate");
+  var lblUp = document.getElementById("lblCatUploadFile");
+  bar.classList.remove("hidden");
   if (UPLOADABLE_CATS.indexOf(currentCat) !== -1) {
-    bar.classList.remove("hidden");
-    title.textContent = "📥 Загрузить список «" + currentCat + "» целиком из файла";
+    title.textContent = "📥 Категория «" + currentCat + "» — загрузка списка из файла";
+    sub.textContent = "Excel (.xlsx, .xls), CSV или TXT офлайн • «↩️ Назад» отменяет загрузку без удаления других позиций";
+    btnTpl.classList.remove("hidden");
+    lblUp.classList.remove("hidden");
+  } else if (currentCat === "Дефицит") {
+    title.textContent = "⚠️ Позиции с остатком ниже минимального";
+    sub.textContent = "Офлайн-режим • Кнопка «↩️ Назад» отменяет последнее действие";
+    btnTpl.classList.add("hidden");
+    lblUp.classList.add("hidden");
   } else {
-    bar.classList.add("hidden");
+    title.textContent = "📦 Все позиции склада (приоритет: Готовые изделия → Комплекты → Комплектующие → Расходники)";
+    sub.textContent = "Офлайн-режим • Кнопка «↩️ Назад» отменяет последнее действие";
+    btnTpl.classList.add("hidden");
+    lblUp.classList.add("hidden");
   }
+  updateUndoButtonsUI();
 }
 
 document.getElementById("catFilters").addEventListener("click", function(e) {
@@ -1918,6 +2333,7 @@ document.getElementById("stockList").addEventListener("click", function(e) {
     if (itemIdx !== -1) {
       var item = wh.items[itemIdx];
       if (confirm("Удалить позицию «" + item.name + "» (" + item.sku + ") со склада?")) {
+        pushUndoSnapshot("Удаление позиции: " + item.name);
         wh.items.splice(itemIdx, 1);
         wh.items.forEach(function(other) {
           if (Array.isArray(other.bom)) {
@@ -2024,6 +2440,7 @@ document.getElementById("btnSaveOp").addEventListener("click", function() {
   if (!qty || qty <= 0) return alert("Введите корректное количество");
 
   var item = wh.items.find(function(i) { return i.sku === sku; });
+  pushUndoSnapshot(type + ": " + item.name + " (" + qty + ")");
   if (type === "Приход") item.qty += qty;
   else item.qty = Math.max(0, item.qty - qty);
 
@@ -2059,6 +2476,7 @@ document.getElementById("btnConfirmBuild").addEventListener("click", function() 
     if (!confirm(msg)) return;
   }
 
+  pushUndoSnapshot("Сборка: " + item.name + " (" + qty + " шт.)");
   var now = new Date().toLocaleString("ru-RU", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" });
 
   item.bom.forEach(function(b) {
@@ -2113,6 +2531,7 @@ document.getElementById("btnSaveItem").addEventListener("click", function() {
     bom: bom
   };
 
+  pushUndoSnapshot(origSku ? ("Редактирование: " + name) : ("Новая позиция: " + name));
   if (origSku) {
     var idx = wh.items.findIndex(function(i) { return i.sku === origSku; });
     if (idx !== -1) wh.items[idx] = itemData;
@@ -2196,7 +2615,7 @@ document.getElementById("btnExpStock").addEventListener("click", function() {
     var bomStr = (i.bom && i.bom.length) ? i.bom.map(function(b) { return b.sku + "x" + b.qty; }).join(", ") : "";
     csv += '"' + wh.name + '";' + i.sku + ';"' + i.name + '";' + i.cat + ';' + i.unit + ';' + i.qty + ';' + i.min + ';' + i.price + ';' + (i.qty * i.price) + ';"' + (i.loc || "") + '";"' + bomStr + '"\n';
   });
-  downloadFile(csv, "Sklad_Ostatki_v9_2.csv", "text/csv;charset=utf-8;");
+  downloadFile(csv, "Sklad_Ostatki_v10_1.csv", "text/csv;charset=utf-8;");
 });
 
 document.getElementById("btnExpLog").addEventListener("click", function() {
@@ -2205,7 +2624,7 @@ document.getElementById("btnExpLog").addEventListener("click", function() {
   wh.logs.forEach(function(l) {
     csv += '"' + wh.name + '";' + l.date + ';' + l.type + ';' + l.sku + ';"' + l.name + '";' + l.qty + ';"' + (l.note || "") + '"\n';
   });
-  downloadFile(csv, "Sklad_Zhurnal_v9_2.csv", "text/csv;charset=utf-8;");
+  downloadFile(csv, "Sklad_Zhurnal_v10_1.csv", "text/csv;charset=utf-8;");
 });
 
 document.getElementById("btnExpPartners").addEventListener("click", function() {
@@ -2213,7 +2632,7 @@ document.getElementById("btnExpPartners").addEventListener("click", function() {
   state.partners.forEach(function(p) {
     csv += p.type + ';"' + p.name + '";"' + (p.contact || "") + '";"' + (p.products || "") + '";"' + (p.note || "") + '"\n';
   });
-  downloadFile(csv, "Sklad_Kontragenty_v9_2.csv", "text/csv;charset=utf-8;");
+  downloadFile(csv, "Sklad_Kontragenty_v10_1.csv", "text/csv;charset=utf-8;");
 });
 
 document.getElementById("btnExpKdTemplate").addEventListener("click", function() {
@@ -2228,7 +2647,7 @@ document.getElementById("btnExpKdTemplate").addEventListener("click", function()
 });
 
 document.getElementById("btnExpJson").addEventListener("click", function() {
-  downloadFile(JSON.stringify(state, null, 2), "SkladPro_Backup_v9_2.json", "application/json");
+  downloadFile(JSON.stringify(state, null, 2), "SkladPro_Backup_v10_1.json", "application/json");
 });
 
 document.getElementById("inpImpJson").addEventListener("change", function(e) {
@@ -2267,6 +2686,7 @@ document.getElementById("btnReset").addEventListener("click", function() {
 });
 
 updateKPI();
+updateCatUploadBar();
 renderStock();
 </script>
 </body>
