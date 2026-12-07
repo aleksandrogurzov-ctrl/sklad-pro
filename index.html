@@ -9,7 +9,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon.svg">
-<title>СкладПро v7 — Мультисклад, КД-импорт и контрагенты</title>
+<title>СкладПро v8 — Мультисклад, КД-импорт и контрагенты</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -208,7 +208,7 @@
 <header>
   <div class="header-top">
     <div>
-      <h1>СкладПро v7</h1>
+      <h1>СкладПро v8</h1>
       <span class="sub" id="storageStatus">Офлайн-режим готов</span>
     </div>
     <div class="header-btns">
@@ -548,6 +548,14 @@
       <label class="btn-primary" style="text-align:center; cursor:pointer; background:#0d9488;">
         📥 Загрузить список «Расходники» из файла (.xlsx, .csv, .txt)
         <input type="file" id="inpStockFileExp" accept=".xlsx,.xls,.csv,.txt" style="display:none;">
+      </label>
+      <label class="btn-primary" style="text-align:center; cursor:pointer; background:#2563eb;">
+        📥 Загрузить список «Готовые изделия» из файла (.xlsx, .csv, .txt)
+        <input type="file" id="inpStockFileProd" accept=".xlsx,.xls,.csv,.txt" style="display:none;">
+      </label>
+      <label class="btn-primary" style="text-align:center; cursor:pointer; background:#7c3aed;">
+        📥 Загрузить список «Комплекты» из файла (.xlsx, .csv, .txt)
+        <input type="file" id="inpStockFileKit" accept=".xlsx,.xls,.csv,.txt" style="display:none;">
       </label>
       <label class="btn-cancel" style="text-align:center; cursor:pointer;">
         📥 Загрузить общий список на склад (категория из файла)
@@ -1117,8 +1125,8 @@ function processParsedBomRows(rowsArray, fileName) {
     var rawName = String(entry.name || "").trim();
     var qty = parseInt(entry.qty, 10) || 1;
     var unit = String(entry.unit || "шт.").trim() || "шт.";
-    var cat = forcedCat ? forcedCat : (String(entry.cat || "Комплектующие").trim() || "Комплектующие");
-    var price = parseFloat(entry.price) || 0;
+    var cat = String(entry.cat || "Комплектующие").trim() || "Комплектующие";
+    var price = parseFloat(String(entry.price || "0").replace(",", ".").replace(/\s+/g, "")) || 0;
 
     if (!rawSku && !rawName) return;
     if (qty <= 0) qty = 1;
@@ -1313,8 +1321,8 @@ function processParsedStockRows(rowsArray, fileName, forcedCat) {
     var qty = parseInt(entry.qty, 10);
     if (isNaN(qty) || qty < 0) qty = 0;
     var unit = String(entry.unit || "шт.").trim() || "шт.";
-    var cat = String(entry.cat || "Комплектующие").trim() || "Комплектующие";
-    var price = parseFloat(entry.price) || 0;
+    var cat = forcedCat ? forcedCat : (String(entry.cat || "Комплектующие").trim() || "Комплектующие");
+    var price = parseFloat(String(entry.price || "0").replace(",", ".").replace(/\s+/g, "")) || 0;
     var minQty = (entry.min !== undefined && entry.min !== "" && !isNaN(parseInt(entry.min, 10))) ? parseInt(entry.min, 10) : 5;
     var loc = String(entry.loc || "").trim();
 
@@ -1495,7 +1503,7 @@ function handleStockFileUpload(e, forcedCat) {
 
 document.getElementById("inpStockFile").addEventListener("change", handleStockFileUpload);
 document.getElementById("inpStockFileTop").addEventListener("change", function(e) {
-  var forced = (currentCat === "Комплектующие" || currentCat === "Расходники") ? currentCat : null;
+  var forced = UPLOADABLE_CATS.indexOf(currentCat) !== -1 ? currentCat : null;
   handleStockFileUpload(e, forced);
 });
 
@@ -1740,14 +1748,14 @@ document.getElementById("newCat").addEventListener("change", updateBomVisibility
 document.getElementById("btnAddBomRow").addEventListener("click", function() { addBomRowUI(); });
 document.getElementById("buildQty").addEventListener("input", updateBuildSummary);
 
+var UPLOADABLE_CATS = ["Комплектующие", "Расходники", "Готовые изделия", "Комплекты"];
+
 function updateCatUploadBar() {
   var bar = document.getElementById("catUploadBar");
   var title = document.getElementById("catUploadTitle");
-  if (currentCat === "Комплектующие" || currentCat === "Расходники") {
+  if (UPLOADABLE_CATS.indexOf(currentCat) !== -1) {
     bar.classList.remove("hidden");
-    title.textContent = currentCat === "Комплектующие"
-      ? "📥 Загрузить список «Комплектующие» целиком из файла"
-      : "📥 Загрузить список «Расходники» целиком из файла";
+    title.textContent = "📥 Загрузить список «" + currentCat + "» целиком из файла";
   } else {
     bar.classList.add("hidden");
   }
@@ -1764,7 +1772,7 @@ document.getElementById("catFilters").addEventListener("click", function(e) {
 });
 
 document.getElementById("inpCatStockFile").addEventListener("change", function(e) {
-  var targetCat = (currentCat === "Комплектующие" || currentCat === "Расходники") ? currentCat : null;
+  var targetCat = UPLOADABLE_CATS.indexOf(currentCat) !== -1 ? currentCat : null;
   handleStockFileUpload(e, targetCat);
 });
 
@@ -1776,6 +1784,18 @@ document.getElementById("btnCatTemplate").addEventListener("click", function() {
       "EXP-011;Очиститель контактов спрей 400мл;6;шт.;Расходники;450;3;Шкаф химии В-2\n" +
       "EXP-012;Трубка термоусадочная 6/2мм черная;50;м;Расходники;45;20;Стеллаж Г-2\n";
     downloadFile(csvExp, "Shablon_Raskhodniki.csv", "text/csv;charset=utf-8;");
+  } else if (currentCat === "Готовые изделия") {
+    var csvProd = "\uFEFF" +
+      "Артикул;Наименование;Количество;Ед. изм.;Категория;Цена;Мин. запас;Место хранения\n" +
+      "PRD-010;Мишень электронная МЭ-1 (в сборе);5;шт.;Готовые изделия;8500;3;Зона отгрузки Д-1\n" +
+      "PRD-011;Пульт управления радиоканальный ПУ-2;8;шт.;Готовые изделия;4200;4;Зона отгрузки Д-1\n";
+    downloadFile(csvProd, "Shablon_Gotovye_Izdeliya.csv", "text/csv;charset=utf-8;");
+  } else if (currentCat === "Комплекты") {
+    var csvKit = "\uFEFF" +
+      "Артикул;Наименование;Количество;Ед. изм.;Категория;Цена;Мин. запас;Место хранения\n" +
+      "KIT-010;Комплект полигонный «Стрелок-2» (2 мишени + пульт);3;компл.;Комплекты;19500;2;Зона отгрузки Д-2\n" +
+      "KIT-011;Комплект ЗИП расширенный;4;компл.;Комплекты;3800;2;Зона отгрузки Д-2\n";
+    downloadFile(csvKit, "Shablon_Komplekty.csv", "text/csv;charset=utf-8;");
   } else {
     var csvComp = "\uFEFF" +
       "Артикул;Наименование;Количество;Ед. изм.;Категория;Цена;Мин. запас;Место хранения\n" +
@@ -1791,6 +1811,12 @@ document.getElementById("inpStockFileComp").addEventListener("change", function(
 });
 document.getElementById("inpStockFileExp").addEventListener("change", function(e) {
   handleStockFileUpload(e, "Расходники");
+});
+document.getElementById("inpStockFileProd").addEventListener("change", function(e) {
+  handleStockFileUpload(e, "Готовые изделия");
+});
+document.getElementById("inpStockFileKit").addEventListener("change", function(e) {
+  handleStockFileUpload(e, "Комплекты");
 });
 
 document.getElementById("partnerFilters").addEventListener("click", function(e) {
@@ -2098,7 +2124,7 @@ document.getElementById("btnExpStock").addEventListener("click", function() {
     var bomStr = (i.bom && i.bom.length) ? i.bom.map(function(b) { return b.sku + "x" + b.qty; }).join(", ") : "";
     csv += '"' + wh.name + '";' + i.sku + ';"' + i.name + '";' + i.cat + ';' + i.unit + ';' + i.qty + ';' + i.min + ';' + i.price + ';' + (i.qty * i.price) + ';"' + (i.loc || "") + '";"' + bomStr + '"\n';
   });
-  downloadFile(csv, "Sklad_Ostatki_v7.csv", "text/csv;charset=utf-8;");
+  downloadFile(csv, "Sklad_Ostatki_v8.csv", "text/csv;charset=utf-8;");
 });
 
 document.getElementById("btnExpLog").addEventListener("click", function() {
@@ -2107,7 +2133,7 @@ document.getElementById("btnExpLog").addEventListener("click", function() {
   wh.logs.forEach(function(l) {
     csv += '"' + wh.name + '";' + l.date + ';' + l.type + ';' + l.sku + ';"' + l.name + '";' + l.qty + ';"' + (l.note || "") + '"\n';
   });
-  downloadFile(csv, "Sklad_Zhurnal_v7.csv", "text/csv;charset=utf-8;");
+  downloadFile(csv, "Sklad_Zhurnal_v8.csv", "text/csv;charset=utf-8;");
 });
 
 document.getElementById("btnExpPartners").addEventListener("click", function() {
@@ -2115,7 +2141,7 @@ document.getElementById("btnExpPartners").addEventListener("click", function() {
   state.partners.forEach(function(p) {
     csv += p.type + ';"' + p.name + '";"' + (p.contact || "") + '";"' + (p.products || "") + '";"' + (p.note || "") + '"\n';
   });
-  downloadFile(csv, "Sklad_Kontragenty_v7.csv", "text/csv;charset=utf-8;");
+  downloadFile(csv, "Sklad_Kontragenty_v8.csv", "text/csv;charset=utf-8;");
 });
 
 document.getElementById("btnExpKdTemplate").addEventListener("click", function() {
@@ -2130,7 +2156,7 @@ document.getElementById("btnExpKdTemplate").addEventListener("click", function()
 });
 
 document.getElementById("btnExpJson").addEventListener("click", function() {
-  downloadFile(JSON.stringify(state, null, 2), "SkladPro_Backup_v7.json", "application/json");
+  downloadFile(JSON.stringify(state, null, 2), "SkladPro_Backup_v8.json", "application/json");
 });
 
 document.getElementById("inpImpJson").addEventListener("change", function(e) {
