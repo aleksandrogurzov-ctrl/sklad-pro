@@ -9,7 +9,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon.svg">
-<title>СкладПро v10.1 — Мультисклад, КД-импорт и контрагенты</title>
+<title>СкладПро v10.6 — Мультисклад, КД-импорт и контрагенты</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -208,7 +208,7 @@
 <header>
   <div class="header-top">
     <div>
-      <h1>СкладПро v10.1</h1>
+      <h1>СкладПро v10.6</h1>
       <span class="sub" id="storageStatus">Офлайн-режим готов</span>
     </div>
     <div class="header-btns">
@@ -269,7 +269,8 @@
   <!-- TAB 2: ЖУРНАЛ -->
   <div id="view-log" class="hidden">
     <h3 style="margin-bottom:12px; font-size:16px;">История операций (<span id="logWhTitle"></span>)</h3>
-    <div class="log-list" id="logList"></div>
+    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;"><button type="button" class="btn-outline" onclick="exportExpenseSheetCsv()">📥 Расходная ведомость (.csv)</button><button type="button" class="btn-outline" onclick="openLatestSnapshot()">🔍 Последний снимок комплекта</button></div>
+<div class="log-list" id="logList"></div>
   </div>
 
   <!-- TAB 3: ОТГРУЗКИ -->
@@ -278,7 +279,8 @@
       <h3 style="font-size:16px;">Заказы на отгрузку (<span id="shipWhTitle"></span>)</h3>
       <button type="button" class="btn-op btn-ship" id="btnOpenShip">+ Новый заказ</button>
     </div>
-    <div class="item-list" id="shipList"></div>
+    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;"><button type="button" class="btn-outline" onclick="exportShipmentsRegistryCsv()">📥 Выгрузить реестр отгрузок (.csv)</button></div>
+<div class="item-list" id="shipList"></div>
   </div>
 
   <!-- TAB 4: КОНТРАГЕНТЫ -->
@@ -515,6 +517,14 @@
       <input type="number" id="shipQty" value="1" min="1">
     </div>
     <div class="form-group">
+      <label>Куда (город, адрес, ПВЗ СДЭК)</label>
+      <input type="text" id="shipDest" placeholder="Например: г. Волгоград, ПВЗ СДЭК №12">
+    </div>
+    <div class="form-group">
+      <label>Когда (дата отгрузки)</label>
+      <input type="date" id="shipDate">
+    </div>
+    <div class="form-group">
       <label>ТК / Трек-номер / Комментарий</label>
       <input type="text" id="shipTrack" placeholder="СДЭК / Самовывоз">
     </div>
@@ -691,7 +701,8 @@ function createDefaultMultiState() {
         desc: "Главный склад комплектующих и готовых изделий",
         items: JSON.parse(JSON.stringify(DEFAULT_ITEMS)),
         logs: JSON.parse(JSON.stringify(DEFAULT_LOGS)),
-        ships: JSON.parse(JSON.stringify(DEFAULT_SHIPS))
+        ships: JSON.parse(JSON.stringify(DEFAULT_SHIPS)),
+        snapshots: []
       }
     ],
     partners: JSON.parse(JSON.stringify(DEFAULT_PARTNERS))
@@ -724,6 +735,7 @@ function normalizeState(parsed) {
     w.items.forEach(function(i) { if (!i.bom) i.bom = []; });
     if (!Array.isArray(w.logs)) w.logs = [];
     if (!Array.isArray(w.ships)) w.ships = [];
+    if (!Array.isArray(w.snapshots)) w.snapshots = [];
   });
   if (!Array.isArray(parsed.partners)) parsed.partners = JSON.parse(JSON.stringify(DEFAULT_PARTNERS));
   if (!parsed.activeWhId || !parsed.warehouses.some(function(w) { return w.id === parsed.activeWhId; })) {
@@ -858,9 +870,9 @@ function renderStock() {
       '<div>' +
         '<div class="item-top">' +
           '<div>' +
-            '<span class="item-sku">' + item.sku + '</span>' +
-            '<span class="item-cat"> • ' + item.cat + '</span>' +
-            '<div class="item-name">' + item.name + '</div>' +
+            '<span class="item-sku">' + escHtml(item.sku) + '</span>' +
+            '<span class="item-cat"> • ' + escHtml(item.cat) + '</span>' +
+            '<div class="item-name">' + escHtml(item.name) + '</div>' +
           '</div>' +
           '<span class="badge ' + badgeClass + '">' + badgeText + '</span>' +
         '</div>' +
@@ -904,10 +916,10 @@ function renderLogs() {
     el.className = "log-card";
     el.innerHTML =
       '<div class="log-info">' +
-        '<h4>' + l.name + ' <span style="font-size:11px; color:var(--muted);">(' + l.sku + ')</span></h4>' +
-        '<p>' + l.date + ' • <b>' + l.type + '</b> • ' + (l.note || "Без примечания") + '</p>' +
+        '<h4>' + escHtml(l.name) + ' <span style="font-size:11px; color:var(--muted);">(' + escHtml(l.sku) + ')</span></h4>' +
+        '<p>' + escHtml(l.date) + ' • <b>' + escHtml(l.type) + '</b> • ' + escHtml(l.note || "Без примечания") + '</p>' +
       '</div>' +
-      '<div class="log-qty" style="color:' + color + '">' + sign + l.qty + '</div>';
+      '<div class="log-qty" style="color:' + color + '">' + sign + Number(l.qty || 0) + '</div>';
     list.appendChild(el);
   });
 }
@@ -930,14 +942,18 @@ function renderShips() {
     el.innerHTML =
       '<div class="item-top">' +
         '<div>' +
-          '<span class="item-sku">' + s.id + '</span>' +
-          '<span class="item-cat"> • ' + s.cust + '</span>' +
-          '<div class="item-name">' + s.name + ' — ' + s.qty + ' шт.</div>' +
+          '<span class="item-sku">' + escHtml(s.id) + '</span>' +
+          '<span class="item-cat"> • Кому: ' + escHtml(s.cust) + '</span>' +
+          '<div class="item-name">' + escHtml(s.name) + ' — ' + Number(s.qty || 0) + ' шт.</div>' +
+          '<div style="font-size:12px; color:var(--muted); margin-top:4px;">' +
+            (s.dest ? '📍 Куда: ' + escHtml(s.dest) + ' • ' : '') +
+            (s.date ? '📅 Когда: ' + escHtml(s.date) : '') +
+          '</div>' +
         '</div>' +
-        '<span class="badge ' + (isDone ? 'badge-ok' : 'badge-warn') + '">' + s.status + '</span>' +
+        '<span class="badge ' + (isDone ? 'badge-ok' : 'badge-warn') + '">' + escHtml(s.status) + '</span>' + (s.snapshotId ? ' <button type="button" class="btn-outline" style="padding:2px 6px;font-size:11px;" data-snapshot-id="' + escAttr(s.snapshotId) + '">🔍 Состав</button>' : '') +
       '</div>' +
       '<div class="item-bottom">' +
-        '<span style="font-size:12px; color:var(--muted);">🚚 ' + (s.track || "—") + '</span>' +
+        '<span style="font-size:12px; color:var(--muted);">🚚 ' + (escHtml(s.track || '—')) + '</span>' +
         '<div class="action-btns">' +
           actionBtn +
           '<button type="button" class="btn-op btn-del" data-del-ship="' + idx + '" title="Удалить заказ">🗑️</button>' +
@@ -1011,9 +1027,9 @@ function renderWarehousesModalList() {
       : '';
     return (
       '<div class="wh-list-item ' + (isCurrent ? 'active-wh' : '') + '">' +
-        '<div style="flex:1; cursor:pointer;" data-select-wh="' + w.id + '">' +
-          '<div style="font-weight:700; font-size:14px;">' + (isCurrent ? '✅ ' : '🏭 ') + w.name + '</div>' +
-          '<div style="font-size:11px; color:var(--muted);">Позиций: ' + w.items.length + (w.desc ? ' • ' + w.desc : '') + '</div>' +
+        '<div style="flex:1; cursor:pointer;" data-select-wh="' + escAttr(w.id) + '">' +
+          '<div style="font-weight:700; font-size:14px;">' + (isCurrent ? '✅ ' : '🏭 ') + escHtml(w.name) + '</div>' +
+          '<div style="font-size:11px; color:var(--muted);">Позиций: ' + Number(w.items.length || 0) + (w.desc ? ' • ' + escHtml(w.desc) : '') + '</div>' +
         '</div>' +
         '<div class="action-btns">' +
           '<button type="button" class="btn-op btn-edit" data-edit-wh="' + w.id + '" title="Переименовать склад">✏️</button>' +
@@ -1259,6 +1275,22 @@ function recalcBomHint() {
 }
 
 function processParsedBomRows(rowsArray, fileName) {
+  if (Array.isArray(rowsArray)) {
+    var bomMap = {};
+    rowsArray.forEach(function(r) {
+      if (!r) return;
+      var k = String(r.sku || r.name || "").trim().toLowerCase();
+      if (!k) return;
+      var q = parseInt(r.qty, 10) || 1;
+      if (q <= 0) q = 1;
+      if (!bomMap[k]) {
+        bomMap[k] = Object.assign({}, r, { qty: q });
+      } else {
+        bomMap[k].qty = (parseInt(bomMap[k].qty, 10) || 0) + q;
+      }
+    });
+    rowsArray = Object.keys(bomMap).map(function(k) { return bomMap[k]; });
+  }
   pushBomUndoSnapshot();
   pushUndoSnapshot("Загрузка состава КД: " + fileName);
   var wh = getActiveWh();
@@ -2353,6 +2385,8 @@ document.getElementById("shipList").addEventListener("click", function(e) {
   if (shipBtn) {
     var idx = parseInt(shipBtn.getAttribute("data-ship-idx"), 10);
     var s = wh.ships[idx];
+    if (!s) return;
+    pushUndoSnapshot("Отгрузка заказа: " + s.id);
     var item = wh.items.find(function(i) { return i.sku === s.sku; });
     if (item) {
       item.qty = Math.max(0, item.qty - s.qty);
@@ -2369,10 +2403,15 @@ document.getElementById("shipList").addEventListener("click", function(e) {
   if (delBtn) {
     var delIdx = parseInt(delBtn.getAttribute("data-del-ship"), 10);
     if (confirm("Удалить этот заказ из списка отгрузок?")) {
+      pushUndoSnapshot("Удаление заказа из отгрузок");
       wh.ships.splice(delIdx, 1);
       saveState();
       renderShips();
     }
+  }
+  var snapBtn = e.target.closest("[data-snapshot-id]");
+  if (snapBtn) {
+    openSnapshotById(snapBtn.getAttribute("data-snapshot-id"));
   }
 });
 
@@ -2496,6 +2535,30 @@ document.getElementById("btnConfirmBuild").addEventListener("click", function() 
     date: now, type: "Сборка (+)", sku: item.sku, name: item.name, qty: qty,
     note: "Выпуск из сборки • " + contractor
   });
+  var snapComponents = dedupBomList(item.bom || []).map(function(b) {
+    var comp = wh.items.find(function(i) { return i.sku === b.sku; });
+    var totalDed = (Number(b.qty) || 0) * qty;
+    var unitPrice = comp ? (Number(comp.price) || 0) : 0;
+    return {
+      sku: b.sku,
+      name: comp ? comp.name : b.sku,
+      qtyPerUnit: Number(b.qty) || 0,
+      totalDeducted: totalDed,
+      unitPrice: unitPrice,
+      totalCost: totalDed * unitPrice
+    };
+  });
+  var snapTotalCost = snapComponents.reduce(function(acc, c) { return acc + c.totalCost; }, 0);
+  wh.snapshots.unshift({
+    id: "SNP-" + Date.now(),
+    sku: item.sku,
+    name: item.name,
+    qty: qty,
+    date: now,
+    contractor: contractor || "",
+    totalCost: snapTotalCost,
+    components: snapComponents
+  });
 
   saveState();
   renderStock();
@@ -2583,11 +2646,17 @@ document.getElementById("btnSaveShip").addEventListener("click", function() {
   var cust = document.getElementById("shipCustSelect").value || "Частный заказчик";
   var sku = document.getElementById("shipSkuSelect").value;
   var qty = parseInt(document.getElementById("shipQty").value, 10) || 1;
+  var dest = (document.getElementById("shipDest") ? document.getElementById("shipDest").value.trim() : "");
+  var shipDateVal = (document.getElementById("shipDate") && document.getElementById("shipDate").value) ? document.getElementById("shipDate").value : new Date().toISOString().slice(0, 10);
   var track = document.getElementById("shipTrack").value.trim();
   var item = wh.items.find(function(i) { return i.sku === sku; });
+  var latestSnap = (wh.snapshots || []).slice().sort(function(a, b) { return String(b.id || '').localeCompare(String(a.id || '')); }).find(function(sp) { return sp.sku === sku; });
+  pushUndoSnapshot("Новая отгрузка: " + (item ? item.name : sku));
+  var ordSeq = Date.now().toString(36).toUpperCase().slice(-5);
   wh.ships.unshift({
-    id: "ORD-" + (100 + wh.ships.length + 1),
-    cust: cust, sku: sku, name: item.name, qty: qty, status: "Готово к отгрузке", track: track
+    id: "ORD-" + ordSeq,
+    cust: cust, dest: dest, date: shipDateVal, sku: sku, name: item ? item.name : sku, qty: qty, status: "Готово к отгрузке", track: track,
+    snapshotId: latestSnap ? latestSnap.id : null
   });
   saveState();
   renderShips();
@@ -2611,11 +2680,12 @@ document.getElementById("btnExpStockTemplate").addEventListener("click", functio
 document.getElementById("btnExpStock").addEventListener("click", function() {
   var wh = getActiveWh();
   var csv = "﻿" + "Склад;Артикул;Наименование;Категория;Ед. изм.;Остаток;Мин. запас;Цена;Сумма;Место хранения;Состав (BOM)\n";
+  csv = "\uFEFF" + "Склад;Артикул;Наименование;Категория;Ед. изм.;Остаток;Мин. запас;Цена;Сумма;Место хранения;Состав (BOM)\r\n";
   wh.items.forEach(function(i) {
     var bomStr = (i.bom && i.bom.length) ? i.bom.map(function(b) { return b.sku + "x" + b.qty; }).join(", ") : "";
-    csv += '"' + wh.name + '";' + i.sku + ';"' + i.name + '";' + i.cat + ';' + i.unit + ';' + i.qty + ';' + i.min + ';' + i.price + ';' + (i.qty * i.price) + ';"' + (i.loc || "") + '";"' + bomStr + '"\n';
+    csv += [wh.name, i.sku, i.name, i.cat, i.unit, i.qty, i.min, i.price, (i.qty * i.price), (i.loc || ""), bomStr].map(csvSafeCell).join(";") + "\r\n";
   });
-  downloadFile(csv, "Sklad_Ostatki_v10_1.csv", "text/csv;charset=utf-8;");
+  downloadFile(csv, "Sklad_Ostatki_v10_6.csv", "text/csv;charset=utf-8;");
 });
 
 document.getElementById("btnExpLog").addEventListener("click", function() {
@@ -2624,7 +2694,7 @@ document.getElementById("btnExpLog").addEventListener("click", function() {
   wh.logs.forEach(function(l) {
     csv += '"' + wh.name + '";' + l.date + ';' + l.type + ';' + l.sku + ';"' + l.name + '";' + l.qty + ';"' + (l.note || "") + '"\n';
   });
-  downloadFile(csv, "Sklad_Zhurnal_v10_1.csv", "text/csv;charset=utf-8;");
+  downloadFile(csv, "Sklad_Zhurnal_v10_6.csv", "text/csv;charset=utf-8;");
 });
 
 document.getElementById("btnExpPartners").addEventListener("click", function() {
@@ -2632,7 +2702,7 @@ document.getElementById("btnExpPartners").addEventListener("click", function() {
   state.partners.forEach(function(p) {
     csv += p.type + ';"' + p.name + '";"' + (p.contact || "") + '";"' + (p.products || "") + '";"' + (p.note || "") + '"\n';
   });
-  downloadFile(csv, "Sklad_Kontragenty_v10_1.csv", "text/csv;charset=utf-8;");
+  downloadFile(csv, "Sklad_Kontragenty_v10_6.csv", "text/csv;charset=utf-8;");
 });
 
 document.getElementById("btnExpKdTemplate").addEventListener("click", function() {
@@ -2647,7 +2717,7 @@ document.getElementById("btnExpKdTemplate").addEventListener("click", function()
 });
 
 document.getElementById("btnExpJson").addEventListener("click", function() {
-  downloadFile(JSON.stringify(state, null, 2), "SkladPro_Backup_v10_1.json", "application/json");
+  downloadFile(JSON.stringify(state, null, 2), "SkladPro_Backup_v10_6.json", "application/json");
 });
 
 document.getElementById("inpImpJson").addEventListener("change", function(e) {
@@ -2688,6 +2758,139 @@ document.getElementById("btnReset").addEventListener("click", function() {
 updateKPI();
 updateCatUploadBar();
 renderStock();
+
+var activeSnapshotForExport = null;
+
+function escHtml(v) {
+  return String(v == null ? "" : v)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function csvSafeCell(v) {
+  var s = String(v == null ? "" : v);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return '"' + s.replace(/"/g, '""') + '"';
+}
+
+function dedupBomList(bomArr) {
+  var map = {};
+  (bomArr || []).forEach(function(b) {
+    if (!b || !b.sku) return;
+    var key = String(b.sku).trim().toLowerCase();
+    var q = Number(b.qty) || 0;
+    if (!map[key]) {
+      map[key] = Object.assign({}, b, { sku: String(b.sku).trim(), qty: q });
+    } else {
+      map[key].qty += q;
+    }
+  });
+  return Object.keys(map).map(function(k) { return map[k]; });
+}
+
+function openSnapshotViewer(snap) {
+  if (!snap) return;
+  activeSnapshotForExport = snap;
+  var titleEl = document.getElementById("snapshotModalTitle");
+  var bodyEl = document.getElementById("snapshotModalBody");
+  if (titleEl) titleEl.textContent = "🔍 " + (snap.name || snap.sku) + " (" + Number(snap.qty || 0) + " шт.)";
+  var rowsHtml = (snap.components || []).map(function(c, i) {
+    return '<tr style="border-bottom:1px solid #e2e8f0;">' +
+      '<td style="padding:4px 6px;">' + (i + 1) + '</td>' +
+      '<td style="padding:4px 6px;">' + escHtml(c.sku || '') + '</td>' +
+      '<td style="padding:4px 6px;">' + escHtml(c.name || '') + '</td>' +
+      '<td style="padding:4px 6px; text-align:right;">' + Number(c.qtyPerUnit || 0) + '</td>' +
+      '<td style="padding:4px 6px; text-align:right;">' + Number(c.totalDeducted || 0) + '</td>' +
+      '<td style="padding:4px 6px; text-align:right;">' + Number(c.totalCost || 0) + ' ₽</td>' +
+    '</tr>';
+  }).join('');
+  if (bodyEl) {
+    bodyEl.innerHTML =
+      '<div style="margin-bottom:8px; color:#475569;">Дата: <b>' + escHtml(snap.date || '') + '</b>' +
+      (snap.contractor ? ' • Исполнитель: <b>' + escHtml(snap.contractor) + '</b>' : '') + '</div>' +
+      '<table style="width:100%; border-collapse:collapse; font-size:12px;">' +
+      '<thead><tr style="background:#f1f5f9; text-align:left;"><th style="padding:4px 6px;">#</th><th style="padding:4px 6px;">SKU</th><th style="padding:4px 6px;">Компонент</th><th style="padding:4px 6px; text-align:right;">На 1 шт</th><th style="padding:4px 6px; text-align:right;">Списано</th><th style="padding:4px 6px; text-align:right;">Сумма</th></tr></thead>' +
+      '<tbody>' + rowsHtml + '</tbody></table>' +
+      '<div style="margin-top:8px; text-align:right; font-weight:700;">Итого себестоимость: ' + Number(snap.totalCost || 0) + ' ₽</div>';
+  }
+  document.getElementById("snapshotModal").classList.add("open");
+}
+
+function openSnapshotById(id) {
+  var wh = getActiveWh();
+  var snap = (wh.snapshots || []).find(function(sp) { return sp.id === id; });
+  if (!snap) return alert("Снимок комплекта не найден.");
+  openSnapshotViewer(snap);
+}
+
+function openLatestSnapshot() {
+  var wh = getActiveWh();
+  if (!wh.snapshots || wh.snapshots.length === 0) {
+    return alert("Снимков сборок по этому складу пока нет. Проведите сборку комплекта, чтобы сохранить состав.");
+  }
+  openSnapshotViewer(wh.snapshots[0]);
+}
+
+function exportExpenseSheetCsv() {
+  var wh = getActiveWh();
+  var bom = "\uFEFF";
+  var lines = [
+    ["Дата", "Тип операции", "Артикул", "Наименование", "Количество", "Примечание"].map(csvSafeCell).join(";")
+  ];
+  (wh.logs || []).forEach(function(l) {
+    lines.push([l.date || "", l.type || "", l.sku || "", l.name || "", Number(l.qty || 0), l.note || ""].map(csvSafeCell).join(";"));
+  });
+  downloadFile(bom + lines.join("\r\n"), "Расходная_ведомость_" + wh.name.replace(/[^a-zA-Zа-яА-Я0-9_-]/g, "_") + "_v10_6.csv", "text/csv;charset=utf-8;");
+}
+
+function exportShipmentsRegistryCsv() {
+  var wh = getActiveWh();
+  var bom = "\uFEFF";
+  var lines = [
+    ["№ заказа", "Когда (дата)", "Кому (получатель)", "Куда (адрес/ПВЗ)", "Артикул", "Наименование", "Количество", "Статус", "Трек/ТК"].map(csvSafeCell).join(";")
+  ];
+  (wh.ships || []).forEach(function(s) {
+    lines.push([s.id || "", s.date || "", s.cust || "", s.dest || "", s.sku || "", s.name || "", Number(s.qty || 0), s.status || "", s.track || ""].map(csvSafeCell).join(";"));
+  });
+  downloadFile(bom + lines.join("\r\n"), "Реестр_отгрузок_" + wh.name.replace(/[^a-zA-Zа-яА-Я0-9_-]/g, "_") + "_v10_6.csv", "text/csv;charset=utf-8;");
+}
+
+if (document.getElementById("btnPrintSnapshot")) {
+  document.getElementById("btnPrintSnapshot").addEventListener("click", function() {
+    window.print();
+  });
+}
+if (document.getElementById("btnExportSnapshotCsv")) {
+  document.getElementById("btnExportSnapshotCsv").addEventListener("click", function() {
+    if (!activeSnapshotForExport) return;
+    var s = activeSnapshotForExport;
+    var bom = "\uFEFF";
+    var lines = [
+      ["Комплект", "Дата", "Исполнитель", "Артикул", "Компонент", "На 1 шт", "Списано", "Сумма"].map(csvSafeCell).join(";")
+    ];
+    (s.components || []).forEach(function(c) {
+      lines.push([s.name || s.sku, s.date || "", s.contractor || "", c.sku || "", c.name || "", Number(c.qtyPerUnit || 0), Number(c.totalDeducted || 0), Number(c.totalCost || 0)].map(csvSafeCell).join(";"));
+    });
+    downloadFile(bom + lines.join("\r\n"), "Комплект_" + (s.sku || "kit") + "_v10_6.csv", "text/csv;charset=utf-8;");
+  });
+}
+
 </script>
+
+<div class="modal-overlay" id="snapshotModal">
+  <div class="modal-box">
+    <h3 id="snapshotModalTitle">🔍 Состав комплекта</h3>
+    <div id="snapshotModalBody" style="font-size:13px; line-height:1.45; max-height:55vh; overflow-y:auto;"></div>
+    <div class="modal-actions" style="margin-top:12px;">
+      <button type="button" class="btn-outline" id="btnPrintSnapshot">🖨️ Печать</button>
+      <button type="button" class="btn-outline" id="btnExportSnapshotCsv">📥 Ведомость (.csv)</button>
+      <button type="button" class="btn-primary" onclick="closeModal('snapshotModal')">Закрыть</button>
+    </div>
+  </div>
+</div>
+
 </body>
 </html>
