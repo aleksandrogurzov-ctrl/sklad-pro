@@ -475,16 +475,18 @@ var installBtn = document.getElementById('btnInstallApp');
 window.addEventListener('beforeinstallprompt', function(e) {
   e.preventDefault();
   deferredPrompt = e;
-  installBtn.classList.remove('hidden');
+  if (installBtn) installBtn.classList.remove('hidden');
 });
-installBtn.addEventListener('click', function() {
-  if (!deferredPrompt) return;
-  deferredPrompt.prompt();
-  deferredPrompt.userChoice.then(function() {
-    deferredPrompt = null;
-    installBtn.classList.add('hidden');
+if (installBtn) {
+  installBtn.addEventListener('click', function() {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(function() {
+      deferredPrompt = null;
+      installBtn.classList.add('hidden');
+    });
   });
-});
+}
 
 var DEFAULT_ITEMS = [
   { sku: "CMP-001", name: "Аккумулятор Li-Ion 18650 3.7V 3400mAh", cat: "Комплектующие", unit: "шт.", qty: 120, min: 30, price: 420, loc: "Стеллаж А-1", bom: [] },
@@ -577,11 +579,28 @@ function normalizeState(parsed) {
       partners: Array.isArray(parsed.partners) ? parsed.partners : JSON.parse(JSON.stringify(DEFAULT_PARTNERS))
     };
   }
-  parsed.warehouses.forEach(function(w) {
+  parsed.warehouses.forEach(function(w, idx) {
+    if (!w || typeof w !== "object") {
+      parsed.warehouses[idx] = { id: "WH-" + (idx + 1), name: "Склад " + (idx + 1), desc: "", items: [], logs: [], ships: [], snapshots: [], ledger: [] };
+      return;
+    }
+    if (!w.id) w.id = "WH-" + (idx + 1);
+    if (!w.name) w.name = "Склад " + (idx + 1);
     if (!Array.isArray(w.items)) w.items = [];
-    w.items.forEach(function(i) { if (!i.bom) i.bom = []; });
+    w.items.forEach(function(i) {
+      if (!i || typeof i !== "object") return;
+      if (!Array.isArray(i.bom)) i.bom = [];
+      else if (typeof deduplicateLinesByCanonicalKey === "function") i.bom = deduplicateLinesByCanonicalKey(i.bom);
+      if (typeof i.qty !== "number" || isNaN(i.qty)) i.qty = Number(i.qty) || 0;
+      if (typeof i.price !== "number" || isNaN(i.price)) i.price = Number(i.price) || 0;
+      if (typeof i.min !== "number" || isNaN(i.min)) i.min = Number(i.min) || 0;
+      if (!i.unit) i.unit = "шт.";
+      if (!i.cat) i.cat = "Комплектующие";
+    });
     if (!Array.isArray(w.logs)) w.logs = [];
     if (!Array.isArray(w.ships)) w.ships = [];
+    if (!Array.isArray(w.snapshots)) w.snapshots = [];
+    if (!Array.isArray(w.ledger)) w.ledger = [];
   });
   if (!Array.isArray(parsed.partners)) parsed.partners = JSON.parse(JSON.stringify(DEFAULT_PARTNERS));
   if (!parsed.activeWhId || !parsed.warehouses.some(function(w) { return w.id === parsed.activeWhId; })) {
@@ -591,17 +610,31 @@ function normalizeState(parsed) {
 }
 
 var storageAvailable = false;
+function safeParseJsonDb(raw) {
+  if (!raw || typeof raw !== "string") return null;
+  try {
+    var parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    return parsed;
+  } catch (e) {
+    return null;
+  }
+}
+
 function loadInitialState() {
+  var stEl = document.getElementById("storageStatus");
   try {
     var rawV6 = window.localStorage.getItem("sklad_pro_v6");
     var rawLegacy = window.localStorage.getItem("sklad_pro_v3");
     storageAvailable = true;
-    document.getElementById("storageStatus").textContent = "Автосохранение активно • Офлайн";
-    if (rawV6) return normalizeState(JSON.parse(rawV6));
-    if (rawLegacy) return normalizeState(JSON.parse(rawLegacy));
+    if (stEl) stEl.textContent = "Автосохранение активно • Офлайн";
+    var p6 = safeParseJsonDb(rawV6);
+    if (p6) return normalizeState(p6);
+    var p3 = safeParseJsonDb(rawLegacy);
+    if (p3) return normalizeState(p3);
   } catch (e) {
     storageAvailable = false;
-    document.getElementById("storageStatus").textContent = "Сохраняйте резервную копию JSON";
+    if (stEl) stEl.textContent = "Сохраняйте резервную копию JSON";
   }
   return createDefaultMultiState();
 }
@@ -2693,9 +2726,20 @@ document.getElementById("btnReset").addEventListener("click", function() {
   closeModal("backupModal");
 });
 
-updateKPI();
-updateCatUploadBar();
-renderStock();
+try {
+  updateKPI();
+  updateCatUploadBar();
+  renderStock();
+} catch (initErr) {
+  console.error("Init render error:", initErr);
+  try {
+    state = createDefaultMultiState();
+    renderWarehouseSelector();
+    updateKPI();
+    updateCatUploadBar();
+    renderStock();
+  } catch (e2) {}
+}
 
 document.getElementById("importSheetSelect").addEventListener("change", function(e) {
   renderImportPreviewSheet(parseInt(e.target.value, 10) || 0);
@@ -2718,25 +2762,30 @@ document.getElementById("btnConfirmImportPreview").addEventListener("click", fun
 });
 
 idbLoadStateAsync(function(idbState) {
-  if (idbState && idbState.warehouses && idbState.warehouses.length) {
-    var lsRaw = null;
-    try { lsRaw = window.localStorage.getItem("sklad_pro_v6"); } catch (e) {}
-    var lsState = null;
-    if (lsRaw) { try { lsState = JSON.parse(lsRaw); } catch (e) {} }
-    var idbTs = Date.parse(idbState.updatedAt || "") || 0;
-    var lsTs = Date.parse((lsState && lsState.updatedAt) || "") || 0;
-    if (!lsState || idbTs >= lsTs) {
-      state = normalizeState(idbState);
-      if (state && Array.isArray(state.warehouses)) {
-        state.warehouses.forEach(function(w) { sanitizeWarehouseBomDuplicates(w); });
+  try {
+    if (idbState && Array.isArray(idbState.warehouses) && idbState.warehouses.length) {
+      var lsRaw = null;
+      try { lsRaw = window.localStorage.getItem("sklad_pro_v6"); } catch (e) {}
+      var lsState = safeParseJsonDb(lsRaw);
+      var idbTs = Date.parse(idbState.updatedAt || "") || 0;
+      var lsTs = Date.parse((lsState && lsState.updatedAt) || "") || 0;
+      if (!lsState || idbTs >= lsTs) {
+        state = normalizeState(idbState);
+        if (state && Array.isArray(state.warehouses)) {
+          state.warehouses.forEach(function(w) {
+            if (typeof sanitizeWarehouseBomDuplicates === "function") sanitizeWarehouseBomDuplicates(w);
+          });
+        }
+        renderWarehouseSelector();
+        updateKPI();
+        updateCatUploadBar();
+        renderStock();
       }
-      renderWarehouseSelector();
-      updateKPI();
-      updateCatUploadBar();
-      renderStock();
     }
+  } catch (idbErr) {
+    console.warn("IDB hydration fallback:", idbErr);
   }
-  updateStorageQuotaBadge();
+  try { updateStorageQuotaBadge(); } catch (qErr) {}
 });
 
 
@@ -2969,5 +3018,32 @@ if ("serviceWorker" in navigator) {
       return;
     }
     alert("Документ " + docId + " откатан. Восстановлено позиций: " + res.restored);
+  });
+})();
+
+
+// === v10.11 Module: Global Error Guard & Safe Backup Recovery ===
+(function() {
+  function showRuntimeErrorBanner(msg) {
+    if (!document.body) return;
+    var el = document.getElementById("runtimeErrBanner");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "runtimeErrBanner";
+      el.style.cssText = "position:fixed;top:10px;left:10px;right:10px;z-index:10000;background:#7f1d1d;color:#fff;padding:10px 14px;border-radius:10px;font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);";
+      document.body.appendChild(el);
+    }
+    el.innerHTML = '<span>⚠️ Ошибка скрипта: ' + escapeHtml(String(msg || "неизвестная ошибка")) + '</span>' +
+      '<button type="button" id="btnCloseRuntimeErr" style="background:#fff;color:#7f1d1d;border:none;border-radius:6px;padding:4px 8px;font-weight:700;cursor:pointer;">✕</button>';
+    var btn = document.getElementById("btnCloseRuntimeErr");
+    if (btn) btn.onclick = function() { el.remove(); };
+  }
+
+  window.addEventListener("error", function(ev) {
+    if (ev && ev.message) showRuntimeErrorBanner(ev.message);
+  });
+  window.addEventListener("unhandledrejection", function(ev) {
+    var reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : "Promise rejection";
+    showRuntimeErrorBanner(reason);
   });
 })();
