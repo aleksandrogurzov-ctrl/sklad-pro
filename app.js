@@ -464,11 +464,8 @@ function closeImportPreviewModal() {
   pendingImportContext = null;
 }
 
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  window.addEventListener('load', function() {
-    navigator.serviceWorker.register('./sw.js').catch(function() {});
-  });
-}
+// Diagnostic build: Service Worker registration disabled
+var SKLAD_SW_DIAG_DISABLED = true;
 
 var deferredPrompt;
 var installBtn = document.getElementById('btnInstallApp');
@@ -3046,4 +3043,16 @@ if ("serviceWorker" in navigator) {
     var reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : "Promise rejection";
     showRuntimeErrorBanner(reason);
   });
+})();
+
+
+// === v10.11 Diagnostic: SW Unregister & Status Notice ===
+(function() {
+  var st = document.getElementById("storageStatus");
+  if (st) st.textContent = "Диагностика v10.11 • SW отключён";
+  if ("serviceWorker" in navigator && navigator.serviceWorker.getRegistrations) {
+    navigator.serviceWorker.getRegistrations().then(function(regs) {
+      regs.forEach(function(r) { r.unregister().catch(function() {}); });
+    }).catch(function() {});
+  }
 })();
