@@ -9,7 +9,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon.svg">
-<title>СкладПро v10.12 — Мультисклад, КД-импорт и контрагенты</title>
+<title>СкладПро v10.6 — Мультисклад, КД-импорт и контрагенты</title>
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -17,7 +17,7 @@
 <header>
   <div class="header-top">
     <div>
-      <h1>СкладПро v10.12</h1>
+      <h1>СкладПро v10.6</h1>
       <span class="sub" id="storageStatus">Офлайн-режим готов</span> <span class="sub" id="storageQuotaBadge" style="margin-left:8px;opacity:0.9" title="Объём сохранённой базы в IndexedDB / localStorage">Память: ...</span>
     </div>
     <div class="header-btns">
@@ -423,7 +423,7 @@
 
 <script src="./app.js" defer></script>
 
-<div class="modal-backdrop" id="importPreviewModal" role="dialog" aria-modal="true" aria-labelledby="importPreviewTitle">
+<div class="modal-backdrop hidden" id="importPreviewModal" role="dialog" aria-modal="true" aria-labelledby="importPreviewTitle">
   <div class="modal" style="max-width:780px">
     <div class="modal-head">
       <div>
@@ -523,7 +523,6 @@
     <div class="modal-foot">
       <button class="btn ghost" type="button" id="btnExportLedgerCsv">⬇️ CSV</button>
       <button class="btn ghost" type="button" id="btnExportLedgerJson">⬇️ JSON</button>
-      <button class="btn warn" type="button" id="btnRollbackLedgerDoc">↩️ Откатить документ</button>
       <button class="btn ghost" type="button" id="btnPrintLedgerSheet">🖨️ Печать</button>
       <button class="btn ok" type="button" id="btnDoneLedgerSheet">Закрыть</button>
     </div>

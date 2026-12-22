@@ -129,7 +129,8 @@ function downloadCsvFile(filename, headers, rows) {
   };
   var lines = [headers.map(esc).join(";")];
   rows.forEach(function(r) { lines.push(r.map(esc).join(";")); });
-  var blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+  var blob = new Blob(["﻿" + lines.join("
+")], { type: "text/csv;charset=utf-8;" });
   var url = URL.createObjectURL(blob);
   var a = document.createElement("a");
   a.href = url;
@@ -455,34 +456,35 @@ function openImportPreviewModal(ctx) {
   });
   sel.value = "0";
   renderImportPreviewSheet(0);
-  document.getElementById("importPreviewModal").classList.remove("hidden"); document.getElementById("importPreviewModal").classList.add("open");
+  document.getElementById("importPreviewModal").classList.remove("hidden");
 }
 
 function closeImportPreviewModal() {
-  document.getElementById("importPreviewModal").classList.remove("open");
+  document.getElementById("importPreviewModal").classList.add("hidden");
   pendingImportContext = null;
 }
 
-// Diagnostic build: Service Worker registration disabled
-var SKLAD_SW_DIAG_DISABLED = true;
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('./sw.js').catch(function() {});
+  });
+}
 
 var deferredPrompt;
 var installBtn = document.getElementById('btnInstallApp');
 window.addEventListener('beforeinstallprompt', function(e) {
   e.preventDefault();
   deferredPrompt = e;
-  if (installBtn) installBtn.classList.remove('hidden');
+  installBtn.classList.remove('hidden');
 });
-if (installBtn) {
-  installBtn.addEventListener('click', function() {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    deferredPrompt.userChoice.then(function() {
-      deferredPrompt = null;
-      installBtn.classList.add('hidden');
-    });
+installBtn.addEventListener('click', function() {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(function() {
+    deferredPrompt = null;
+    installBtn.classList.add('hidden');
   });
-}
+});
 
 var DEFAULT_ITEMS = [
   { sku: "CMP-001", name: "Аккумулятор Li-Ion 18650 3.7V 3400mAh", cat: "Комплектующие", unit: "шт.", qty: 120, min: 30, price: 420, loc: "Стеллаж А-1", bom: [] },
@@ -542,9 +544,7 @@ function createDefaultMultiState() {
         desc: "Главный склад комплектующих и готовых изделий",
         items: JSON.parse(JSON.stringify(DEFAULT_ITEMS)),
         logs: JSON.parse(JSON.stringify(DEFAULT_LOGS)),
-        ships: JSON.parse(JSON.stringify(DEFAULT_SHIPS)),
-        snapshots: [],
-        ledger: []
+        ships: JSON.parse(JSON.stringify(DEFAULT_SHIPS))
       }
     ],
     partners: JSON.parse(JSON.stringify(DEFAULT_PARTNERS))
@@ -577,28 +577,11 @@ function normalizeState(parsed) {
       partners: Array.isArray(parsed.partners) ? parsed.partners : JSON.parse(JSON.stringify(DEFAULT_PARTNERS))
     };
   }
-  parsed.warehouses.forEach(function(w, idx) {
-    if (!w || typeof w !== "object") {
-      parsed.warehouses[idx] = { id: "WH-" + (idx + 1), name: "Склад " + (idx + 1), desc: "", items: [], logs: [], ships: [], snapshots: [], ledger: [] };
-      return;
-    }
-    if (!w.id) w.id = "WH-" + (idx + 1);
-    if (!w.name) w.name = "Склад " + (idx + 1);
+  parsed.warehouses.forEach(function(w) {
     if (!Array.isArray(w.items)) w.items = [];
-    w.items.forEach(function(i) {
-      if (!i || typeof i !== "object") return;
-      if (!Array.isArray(i.bom)) i.bom = [];
-      else if (typeof deduplicateLinesByCanonicalKey === "function") i.bom = deduplicateLinesByCanonicalKey(i.bom);
-      if (typeof i.qty !== "number" || isNaN(i.qty)) i.qty = Number(i.qty) || 0;
-      if (typeof i.price !== "number" || isNaN(i.price)) i.price = Number(i.price) || 0;
-      if (typeof i.min !== "number" || isNaN(i.min)) i.min = Number(i.min) || 0;
-      if (!i.unit) i.unit = "шт.";
-      if (!i.cat) i.cat = "Комплектующие";
-    });
+    w.items.forEach(function(i) { if (!i.bom) i.bom = []; });
     if (!Array.isArray(w.logs)) w.logs = [];
     if (!Array.isArray(w.ships)) w.ships = [];
-    if (!Array.isArray(w.snapshots)) w.snapshots = [];
-    if (!Array.isArray(w.ledger)) w.ledger = [];
   });
   if (!Array.isArray(parsed.partners)) parsed.partners = JSON.parse(JSON.stringify(DEFAULT_PARTNERS));
   if (!parsed.activeWhId || !parsed.warehouses.some(function(w) { return w.id === parsed.activeWhId; })) {
@@ -608,31 +591,17 @@ function normalizeState(parsed) {
 }
 
 var storageAvailable = false;
-function safeParseJsonDb(raw) {
-  if (!raw || typeof raw !== "string") return null;
-  try {
-    var parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") return null;
-    return parsed;
-  } catch (e) {
-    return null;
-  }
-}
-
 function loadInitialState() {
-  var stEl = document.getElementById("storageStatus");
   try {
     var rawV6 = window.localStorage.getItem("sklad_pro_v6");
     var rawLegacy = window.localStorage.getItem("sklad_pro_v3");
     storageAvailable = true;
-    if (stEl) stEl.textContent = "Автосохранение активно • Офлайн";
-    var p6 = safeParseJsonDb(rawV6);
-    if (p6) return normalizeState(p6);
-    var p3 = safeParseJsonDb(rawLegacy);
-    if (p3) return normalizeState(p3);
+    document.getElementById("storageStatus").textContent = "Автосохранение активно • Офлайн";
+    if (rawV6) return normalizeState(JSON.parse(rawV6));
+    if (rawLegacy) return normalizeState(JSON.parse(rawLegacy));
   } catch (e) {
     storageAvailable = false;
-    if (stEl) stEl.textContent = "Сохраняйте резервную копию JSON";
+    document.getElementById("storageStatus").textContent = "Сохраняйте резервную копию JSON";
   }
   return createDefaultMultiState();
 }
@@ -778,21 +747,8 @@ function renderStock() {
   });
 }
 
-function findLedgerDocIdForLog(wh, logEntry) {
-  if (!wh || !Array.isArray(wh.ledger) || !logEntry) return "";
-  var note = String(logEntry.note || "");
-  var m = note.match(/\b(ORD-\d+|ASM-\d+|DOC-[A-Za-z0-9_-]+)\b/);
-  if (!m) return "";
-  var candidate = m[1];
-  var hit = wh.ledger.find(function(r) {
-    return r.docId === candidate && r.type !== "reversal" && !r.reversed;
-  });
-  return hit ? candidate : "";
-}
-
 function renderLogs() {
   var wh = getActiveWh();
-  ensureWarehouseLedger(wh);
   var list = document.getElementById("logList");
   list.innerHTML = "";
   if (wh.logs.length === 0) {
@@ -803,21 +759,14 @@ function renderLogs() {
     var isPlus = l.type === "Приход" || l.type === "Сборка (+)";
     var color = isPlus ? "var(--success)" : (l.type === "Отгрузка" ? "var(--primary)" : "var(--warning)");
     var sign = isPlus ? "+" : "−";
-    var docId = findLedgerDocIdForLog(wh, l);
-    var rbBtn = docId
-      ? '<button type="button" class="btn-op" data-rollback-doc="' + escapeHtml(docId) + '" title="Откатить документ ' + escapeHtml(docId) + '">↩️</button>'
-      : '';
     var el = document.createElement("div");
     el.className = "log-card";
     el.innerHTML =
       '<div class="log-info">' +
-        '<h4>' + escapeHtml(l.name) + ' <span style="font-size:11px; color:var(--muted);">(' + escapeHtml(l.sku) + ')</span></h4>' +
-        '<p>' + escapeHtml(l.date) + ' • <b>' + escapeHtml(l.type) + '</b> • ' + escapeHtml(l.note || "Без примечания") + (docId ? (' • <span style="color:var(--muted);">' + escapeHtml(docId) + '</span>') : '') + '</p>' +
+        '<h4>' + l.name + ' <span style="font-size:11px; color:var(--muted);">(' + l.sku + ')</span></h4>' +
+        '<p>' + l.date + ' • <b>' + l.type + '</b> • ' + (l.note || "Без примечания") + '</p>' +
       '</div>' +
-      '<div style="display:flex;align-items:center;gap:8px;">' +
-        '<div class="log-qty" style="color:' + color + '">' + sign + escapeHtml(String(l.qty)) + '</div>' +
-        rbBtn +
-      '</div>';
+      '<div class="log-qty" style="color:' + color + '">' + sign + l.qty + '</div>';
     list.appendChild(el);
   });
 }
@@ -844,7 +793,7 @@ function renderShips() {
           '<span class="item-cat"> • ' + s.cust + '</span>' +
           '<div class="item-name">' + s.name + ' — ' + s.qty + ' шт.</div>' +
         '</div>' +
-        '<span class="badge ' + (isDone ? 'badge-ok' : 'badge-warn') + '">' + escapeHtml(s.status) + '</span>' +
+        '<span class="badge ' + (isDone ? 'badge-ok' : 'badge-warn') + '">' + s.status + '</span>' +
       '</div>' +
       '<div class="item-bottom">' +
         '<span style="font-size:12px; color:var(--muted);">🚚 ' + escapeHtml(s.track || "—") + (s.shippedAt ? (' • ' + escapeHtml(new Date(s.shippedAt).toLocaleDateString("ru-RU"))) : '') + '</span>' +
@@ -2106,9 +2055,7 @@ document.getElementById("btnSaveWh").addEventListener("click", function() {
       desc: desc,
       items: [],
       logs: [],
-      ships: [],
-      snapshots: [],
-      ledger: []
+      ships: []
     });
     state.activeWhId = newId;
   }
@@ -2428,7 +2375,6 @@ document.getElementById("btnSaveOp").addEventListener("click", function() {
   if (!qty || qty <= 0) return alert("Введите корректное количество");
 
   var item = wh.items.find(function(i) { return i.sku === sku; });
-  if (!item) return alert("Позиция не найдена на складе");
   pushUndoSnapshot(type + ": " + item.name + " (" + qty + ")");
   if (type === "Приход") item.qty += qty;
   else item.qty = Math.max(0, item.qty - qty);
@@ -2605,7 +2551,6 @@ document.getElementById("btnSaveShip").addEventListener("click", function() {
   var qty = parseInt(document.getElementById("shipQty").value, 10) || 1;
   var track = document.getElementById("shipTrack").value.trim();
   var item = wh.items.find(function(i) { return i.sku === sku; });
-  if (!item) return alert("Выберите существующую позицию на складе");
   var ordDocId = "ORD-" + (100 + wh.ships.length + 1);
   var shipSnap = createOperationSnapshot(wh, {
     docId: ordDocId,
@@ -2728,20 +2673,9 @@ document.getElementById("btnReset").addEventListener("click", function() {
   closeModal("backupModal");
 });
 
-try {
-  updateKPI();
-  updateCatUploadBar();
-  renderStock();
-} catch (initErr) {
-  console.error("Init render error:", initErr);
-  try {
-    state = createDefaultMultiState();
-    renderWarehouseSelector();
-    updateKPI();
-    updateCatUploadBar();
-    renderStock();
-  } catch (e2) {}
-}
+updateKPI();
+updateCatUploadBar();
+renderStock();
 
 document.getElementById("importSheetSelect").addEventListener("change", function(e) {
   renderImportPreviewSheet(parseInt(e.target.value, 10) || 0);
@@ -2764,30 +2698,22 @@ document.getElementById("btnConfirmImportPreview").addEventListener("click", fun
 });
 
 idbLoadStateAsync(function(idbState) {
-  try {
-    if (idbState && Array.isArray(idbState.warehouses) && idbState.warehouses.length) {
-      var lsRaw = null;
-      try { lsRaw = window.localStorage.getItem("sklad_pro_v6"); } catch (e) {}
-      var lsState = safeParseJsonDb(lsRaw);
-      var idbTs = Date.parse(idbState.updatedAt || "") || 0;
-      var lsTs = Date.parse((lsState && lsState.updatedAt) || "") || 0;
-      if (!lsState || idbTs >= lsTs) {
-        state = normalizeState(idbState);
-        if (state && Array.isArray(state.warehouses)) {
-          state.warehouses.forEach(function(w) {
-            if (typeof sanitizeWarehouseBomDuplicates === "function") sanitizeWarehouseBomDuplicates(w);
-          });
-        }
-        renderWarehouseSelector();
-        updateKPI();
-        updateCatUploadBar();
-        renderStock();
-      }
+  if (idbState && idbState.warehouses && idbState.warehouses.length) {
+    var lsRaw = null;
+    try { lsRaw = window.localStorage.getItem("sklad_pro_v6"); } catch (e) {}
+    var lsState = null;
+    if (lsRaw) { try { lsState = JSON.parse(lsRaw); } catch (e) {} }
+    var idbTs = Date.parse(idbState.updatedAt || "") || 0;
+    var lsTs = Date.parse((lsState && lsState.updatedAt) || "") || 0;
+    if (!lsState || idbTs >= lsTs) {
+      state = normalizeState(idbState);
+      renderWarehouseSelector();
+      updateKPI();
+      updateCatUploadBar();
+      renderStock();
     }
-  } catch (idbErr) {
-    console.warn("IDB hydration fallback:", idbErr);
   }
-  try { updateStorageQuotaBadge(); } catch (qErr) {}
+  updateStorageQuotaBadge();
 });
 
 
@@ -2880,7 +2806,19 @@ if ("serviceWorker" in navigator) {
 }
 
 
-// === v10.6 Module: Safe BOM/Inventory Hygiene ===
+// === v10.6 Module: Debounced Search & Safe BOM/Inventory Hygiene ===
+var searchDebounceTimer = null;
+(function() {
+  var searchInp = document.getElementById("searchInput");
+  if (!searchInp) return;
+  var prevHandler = searchInp.oninput;
+  searchInp.addEventListener("input", function() {
+    if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = setTimeout(function() {
+      if (typeof renderStock === "function") renderStock();
+    }, 140);
+  });
+})();
 
 function sanitizeWarehouseBomDuplicates(wh) {
   if (!wh || !Array.isArray(wh.items)) return 0;
@@ -2894,158 +2832,3 @@ function sanitizeWarehouseBomDuplicates(wh) {
   });
   return cleaned;
 }
-
-
-// === v10.7 Module: Selective Doc Rollback & Soft SW Update Banner ===
-function rollbackWarehouseDocument(docId) {
-  var wh = getActiveWh();
-  if (!wh || !docId) return { ok: false, reason: "Нет склада или документа" };
-  ensureWarehouseLedger(wh);
-  var entries = wh.ledger.filter(function(r) { return r.docId === docId && !r.reversed; });
-  if (!entries.length) return { ok: false, reason: "Проводки для отката не найдены" };
-  pushUndoSnapshot("Откат документа " + docId);
-  var restored = 0;
-  entries.forEach(function(r) {
-    var delta = -Number(r.qty || 0);
-    var item = wh.items.find(function(i) {
-      return (r.sku && i.sku === r.sku) || canonicalItemKey(i.sku, i.name) === canonicalItemKey(r.sku, r.name);
-    });
-    if (item) {
-      item.qty = Math.max(0, (Number(item.qty) || 0) + delta);
-      restored++;
-    }
-    r.reversed = true;
-    appendLedgerEntry(wh, {
-      docId: "REV-" + docId,
-      snapshotId: r.snapshotId || "",
-      type: "reversal",
-      sku: r.sku,
-      name: r.name,
-      qty: delta,
-      unit: r.unit || "шт.",
-      price: r.price || 0,
-      note: "Откат документа " + docId
-    });
-  });
-  if (Array.isArray(wh.ships)) {
-    wh.ships.forEach(function(s) {
-      if (s && s.id === docId) {
-        s.status = "Откатано";
-        s.rolledBackAt = new Date().toISOString();
-      }
-    });
-  }
-  saveState();
-  renderStock();
-  if (typeof renderLogs === "function") renderLogs();
-  if (typeof renderShips === "function") renderShips();
-  return { ok: true, restored: restored };
-}
-
-function showSoftSwUpdateBanner(reg) {
-  if (!reg || !reg.waiting) return;
-  if (document.getElementById("swUpdateBanner")) return;
-  var bar = document.createElement("div");
-  bar.id = "swUpdateBanner";
-  bar.style.cssText = "position:fixed;bottom:76px;right:16px;z-index:9999;background:#0f172a;color:#fff;padding:10px 14px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25);display:flex;gap:10px;align-items:center;font-size:13px;";
-  bar.innerHTML = '<span>Доступно обновление СкладПро</span><button type="button" id="btnApplySwUpdate" style="background:#22c55e;color:#052e16;border:none;border-radius:6px;padding:5px 10px;font-weight:700;cursor:pointer;">Обновить</button>';
-  document.body.appendChild(bar);
-  document.getElementById("btnApplySwUpdate").addEventListener("click", function() {
-    try { reg.waiting.postMessage({ type: "SKIP_WAITING" }); } catch (e) {}
-    bar.remove();
-  });
-}
-
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.ready.then(function(reg) {
-    if (reg.waiting) showSoftSwUpdateBanner(reg);
-    reg.addEventListener("updatefound", function() {
-      var nw = reg.installing;
-      if (!nw) return;
-      nw.addEventListener("statechange", function() {
-        if (nw.state === "installed" && navigator.serviceWorker.controller) {
-          showSoftSwUpdateBanner(reg);
-        }
-      });
-    });
-  }).catch(function() {});
-}
-
-
-// === v10.8 Module: UI Rollback Trigger for Ledger Documents ===
-(function() {
-  var btnRb = document.getElementById("btnRollbackLedgerDoc");
-  if (!btnRb) return;
-  btnRb.addEventListener("click", function() {
-    var rows = activeLedgerSheetRows || [];
-    var activeRow = rows.find(function(r) { return r && r.docId && r.type !== "reversal" && !r.reversed; });
-    var defaultDocId = activeRow ? activeRow.docId : "";
-    var docId = prompt("Введите ID документа для отката (например, ASM-... или ORD-...):", defaultDocId);
-    if (!docId) return;
-    var res = rollbackWarehouseDocument(docId.trim());
-    if (!res || !res.ok) {
-      alert("Откат не выполнен: " + (res && res.reason ? res.reason : "ошибка"));
-      return;
-    }
-    alert("Документ " + docId.trim() + " откатан. Восстановлено позиций: " + res.restored);
-    openExpenseSheetFromWarehouse();
-  });
-})();
-
-
-(function() {
-  var logListEl = document.getElementById("logList");
-  if (!logListEl) return;
-  logListEl.addEventListener("click", function(e) {
-    var btn = e.target && e.target.closest ? e.target.closest("[data-rollback-doc]") : null;
-    if (!btn) return;
-    var docId = btn.getAttribute("data-rollback-doc");
-    if (!docId) return;
-    if (!confirm("Откатить документ " + docId + " и восстановить остатки по складу?")) return;
-    var res = rollbackWarehouseDocument(docId);
-    if (!res || !res.ok) {
-      alert("Откат не выполнен: " + (res && res.reason ? res.reason : "ошибка"));
-      return;
-    }
-    alert("Документ " + docId + " откатан. Восстановлено позиций: " + res.restored);
-  });
-})();
-
-
-// === v10.11 Module: Global Error Guard & Safe Backup Recovery ===
-(function() {
-  function showRuntimeErrorBanner(msg) {
-    if (!document.body) return;
-    var el = document.getElementById("runtimeErrBanner");
-    if (!el) {
-      el = document.createElement("div");
-      el.id = "runtimeErrBanner";
-      el.style.cssText = "position:fixed;top:10px;left:10px;right:10px;z-index:10000;background:#7f1d1d;color:#fff;padding:10px 14px;border-radius:10px;font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);";
-      document.body.appendChild(el);
-    }
-    el.innerHTML = '<span>⚠️ Ошибка скрипта: ' + escapeHtml(String(msg || "неизвестная ошибка")) + '</span>' +
-      '<button type="button" id="btnCloseRuntimeErr" style="background:#fff;color:#7f1d1d;border:none;border-radius:6px;padding:4px 8px;font-weight:700;cursor:pointer;">✕</button>';
-    var btn = document.getElementById("btnCloseRuntimeErr");
-    if (btn) btn.onclick = function() { el.remove(); };
-  }
-
-  window.addEventListener("error", function(ev) {
-    if (ev && ev.message) showRuntimeErrorBanner(ev.message);
-  });
-  window.addEventListener("unhandledrejection", function(ev) {
-    var reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : "Promise rejection";
-    showRuntimeErrorBanner(reason);
-  });
-})();
-
-
-// === v10.11 Diagnostic: SW Unregister & Status Notice ===
-(function() {
-  var st = document.getElementById("storageStatus");
-  if (st) st.textContent = "Офлайн-режим готов • v10.12";
-  if ("serviceWorker" in navigator && navigator.serviceWorker.getRegistrations) {
-    navigator.serviceWorker.getRegistrations().then(function(regs) {
-      regs.forEach(function(r) { r.unregister().catch(function() {}); });
-    }).catch(function() {});
-  }
-})();
