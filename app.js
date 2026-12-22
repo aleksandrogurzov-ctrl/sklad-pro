@@ -11,7 +11,8 @@ function canonicalItemKey(sku, name) {
       .replace(/[аеорсх]/g, function(ch) {
         return { "а":"a", "е":"e", "о":"o", "р":"p", "с":"c", "х":"x" }[ch] || ch;
       })
-      .replace(/[^a-z0-9а-яё]+/g, " ")\n      .replace(/\s+/g, " ")
+      .replace(/[^a-z0-9а-яё]+/g, " ")
+      .replace(/\s+/g, " ")
       .trim();
   };
   var kSku = fold(sku);
@@ -31,7 +32,10 @@ function createOperationSnapshot(wh, opts) {
   var snap = {
     id: "SNAP-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
     docId: docId,
-    type: opts.type || "assembly",\n    title: opts.title || "Снимок операции",\n    kitSku: opts.kitSku || "",\n    kitName: opts.kitName || "",
+    type: opts.type || "assembly",
+    title: opts.title || "Снимок операции",
+    kitSku: opts.kitSku || "",
+    kitName: opts.kitName || "",
     qty: Number(opts.qty || 1),
     partner: opts.partner || "",
     createdAt: new Date().toISOString(),
@@ -40,7 +44,9 @@ function createOperationSnapshot(wh, opts) {
       var totalQty = Number(c.totalQty != null ? c.totalQty : unitQty * (opts.qty || 1));
       var price = Number(c.price || 0);
       return {
-        sku: c.sku || "",\n        name: c.name || "",\n        unit: c.unit || "шт.",
+        sku: c.sku || "",
+        name: c.name || "",
+        unit: c.unit || "шт.",
         unitQty: unitQty,
         totalQty: totalQty,
         price: price,
@@ -56,7 +62,12 @@ function createOperationSnapshot(wh, opts) {
 function appendLedgerEntry(wh, entry) {
   ensureWarehouseLedger(wh);
   var rec = {
-    id: "LDG-" + Date.now() + "-" + Math.floor(Math.random() * 1000),\n    docId: entry.docId || "",\n    snapshotId: entry.snapshotId || "",\n    type: entry.type || "expense",\n    sku: entry.sku || "",\n    name: entry.name || "",
+    id: "LDG-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
+    docId: entry.docId || "",
+    snapshotId: entry.snapshotId || "",
+    type: entry.type || "expense",
+    sku: entry.sku || "",
+    name: entry.name || "",
     qty: Number(entry.qty || 0),
     unit: entry.unit || "шт.",
     price: Number(entry.price || 0),
@@ -78,16 +89,30 @@ function openSnapshotModalById(snapId) {
     return;
   }
   activeSnapshotRecord = snap;
-  document.getElementById("snapshotModalTitle").textContent = snap.title || "Снимок комплекта";\n  document.getElementById("snapshotModalMeta").textContent =\n    "Документ: " + snap.docId + " • Дата: " + new Date(snap.createdAt).toLocaleString("ru-RU");
+  document.getElementById("snapshotModalTitle").textContent = snap.title || "Снимок комплекта";
+  document.getElementById("snapshotModalMeta").textContent =
+    "Документ: " + snap.docId + " • Дата: " + new Date(snap.createdAt).toLocaleString("ru-RU");
   var totalAmt = (snap.components || []).reduce(function(acc, c) { return acc + (Number(c.amount) || 0); }, 0);
-  document.getElementById("snapshotModalSummary").textContent =\n    "Изделие: " + (snap.kitName || snap.kitSku || "—") +\n    " • Кол-во: " + snap.qty +\n    (snap.partner ? (" • Контрагент: " + snap.partner) : "") +\n    " • Итого по составу: " + totalAmt.toLocaleString("ru-RU") + " ₽";
+  document.getElementById("snapshotModalSummary").textContent =
+    "Изделие: " + (snap.kitName || snap.kitSku || "—") +
+    " • Кол-во: " + snap.qty +
+    (snap.partner ? (" • Контрагент: " + snap.partner) : "") +
+    " • Итого по составу: " + totalAmt.toLocaleString("ru-RU") + " ₽";
 
   var tbody = document.getElementById("snapshotModalBody");
   if (!snap.components || !snap.components.length) {
     tbody.innerHTML = '<tr><td colspan="6" class="muted" style="padding:12px;text-align:center">Состав не зафиксирован</td></tr>';
   } else {
     tbody.innerHTML = snap.components.map(function(c) {
-      return "<tr>" +\n        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9">' + escapeHtml(c.sku) + "</td>" +\n        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9">' + escapeHtml(c.name) + "</td>" +\n        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9;text-align:right">' + escapeHtml(String(c.totalQty)) + "</td>" +\n        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9">' + escapeHtml(c.unit || "шт.") + "</td>" +\n        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9;text-align:right">' + (Number(c.price) || 0).toLocaleString("ru-RU") + "</td>" +\n        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9;text-align:right">' + (Number(c.amount) || 0).toLocaleString("ru-RU") + "</td>" +\n      "</tr>";\n    }).join("");
+      return "<tr>" +
+        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9">' + escapeHtml(c.sku) + "</td>" +
+        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9">' + escapeHtml(c.name) + "</td>" +
+        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9;text-align:right">' + escapeHtml(String(c.totalQty)) + "</td>" +
+        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9">' + escapeHtml(c.unit || "шт.") + "</td>" +
+        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9;text-align:right">' + (Number(c.price) || 0).toLocaleString("ru-RU") + "</td>" +
+        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9;text-align:right">' + (Number(c.amount) || 0).toLocaleString("ru-RU") + "</td>" +
+      "</tr>";
+    }).join("");
   }
   document.getElementById("snapshotModal").classList.add("open");
 }
@@ -99,9 +124,12 @@ function closeSnapshotModal() {
 
 function downloadCsvFile(filename, headers, rows) {
   var esc = function(val) {
-    var s = String(val == null ? "" : val).replace(/"/g, '""');\n    return '"' + s + '"';
+    var s = String(val == null ? "" : val).replace(/"/g, '""');
+    return '"' + s + '"';
   };
-  var lines = [headers.map(esc).join(";")];\n  rows.forEach(function(r) { lines.push(r.map(esc).join(";")); });\n  var blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+  var lines = [headers.map(esc).join(";")];
+  rows.forEach(function(r) { lines.push(r.map(esc).join(";")); });
+  var blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
   var url = URL.createObjectURL(blob);
   var a = document.createElement("a");
   a.href = url;
@@ -116,16 +144,28 @@ function openLedgerSheetModal(title, rows) {
   activeLedgerSheetRows = rows || [];
   document.getElementById("ledgerSheetTitle").textContent = title || "Расходная ведомость";
   var wh = getActiveWh();
-  document.getElementById("ledgerSheetMeta").textContent =\n    "Склад: " + (wh ? wh.name : "—") + " • Сформировано: " + new Date().toLocaleString("ru-RU");
+  document.getElementById("ledgerSheetMeta").textContent =
+    "Склад: " + (wh ? wh.name : "—") + " • Сформировано: " + new Date().toLocaleString("ru-RU");
   var totalSum = activeLedgerSheetRows.reduce(function(acc, r) { return acc + (Number(r.amount) || 0); }, 0);
-  document.getElementById("ledgerSheetCount").textContent = "Проводок: " + activeLedgerSheetRows.length;\n  document.getElementById("ledgerSheetSum").textContent = "Сумма: " + totalSum.toLocaleString("ru-RU") + " ₽";
+  document.getElementById("ledgerSheetCount").textContent = "Проводок: " + activeLedgerSheetRows.length;
+  document.getElementById("ledgerSheetSum").textContent = "Сумма: " + totalSum.toLocaleString("ru-RU") + " ₽";
 
   var tbody = document.getElementById("ledgerSheetBody");
   if (!activeLedgerSheetRows.length) {
     tbody.innerHTML = '<tr><td colspan="8" class="muted" style="padding:12px;text-align:center">Нет записей за выбранный период</td></tr>';
   } else {
     tbody.innerHTML = activeLedgerSheetRows.map(function(r) {
-      return "<tr>" +\n        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9;white-space:nowrap">' + escapeHtml(new Date(r.createdAt).toLocaleString("ru-RU")) + "</td>" +\n        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9">' + escapeHtml(r.docId || "") + "</td>" +\n        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9">' + escapeHtml(r.type || "") + "</td>" +\n        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9">' + escapeHtml(r.sku || "") + "</td>" +\n        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9">' + escapeHtml(r.name || "") + "</td>" +\n        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9;text-align:right">' + escapeHtml(String(r.qty || 0)) + "</td>" +\n        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9;text-align:right">' + (Number(r.amount) || 0).toLocaleString("ru-RU") + "</td>" +\n        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9">' + escapeHtml(r.note || "") + "</td>" +\n      "</tr>";\n    }).join("");
+      return "<tr>" +
+        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9;white-space:nowrap">' + escapeHtml(new Date(r.createdAt).toLocaleString("ru-RU")) + "</td>" +
+        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9">' + escapeHtml(r.docId || "") + "</td>" +
+        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9">' + escapeHtml(r.type || "") + "</td>" +
+        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9">' + escapeHtml(r.sku || "") + "</td>" +
+        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9">' + escapeHtml(r.name || "") + "</td>" +
+        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9;text-align:right">' + escapeHtml(String(r.qty || 0)) + "</td>" +
+        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9;text-align:right">' + (Number(r.amount) || 0).toLocaleString("ru-RU") + "</td>" +
+        '<td style="padding:6px 8px;border-bottom:1px solid #f1f5f9">' + escapeHtml(r.note || "") + "</td>" +
+      "</tr>";
+    }).join("");
   }
   document.getElementById("ledgerSheetModal").classList.add("open");
 }
@@ -144,7 +184,10 @@ function openExpenseSheetFromWarehouse() {
     rows = wh.logs.map(function(l) {
       return {
         createdAt: l.ts || new Date().toISOString(),
-        docId: l.docId || "LOG",\n        type: l.type || "log",\n        sku: l.sku || "",\n        name: l.name || "",
+        docId: l.docId || "LOG",
+        type: l.type || "log",
+        sku: l.sku || "",
+        name: l.name || "",
         qty: l.qty || 0,
         amount: 0,
         note: l.note || ""
@@ -156,7 +199,9 @@ function openExpenseSheetFromWarehouse() {
 
 
 // === IndexedDB Storage Layer + Quota Badge (v10.2) ===
-var IDB_DB_NAME = "SkladProDB";\nvar IDB_STORE_NAME = "state_store";\nvar IDB_STATE_KEY = "sklad_pro_state_v1";
+var IDB_DB_NAME = "SkladProDB";
+var IDB_STORE_NAME = "state_store";
+var IDB_STATE_KEY = "sklad_pro_state_v1";
 var idbDbInstance = null;
 
 function openSkladIDB(callback) {
@@ -208,7 +253,9 @@ function idbLoadStateAsync(callback) {
 }
 
 function formatBytesHuman(bytes) {
-  if (!bytes || bytes <= 0) return "0 КБ";\n  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " КБ";\n  return (bytes / (1024 * 1024)).toFixed(2) + " МБ";
+  if (!bytes || bytes <= 0) return "0 КБ";
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " КБ";
+  return (bytes / (1024 * 1024)).toFixed(2) + " МБ";
 }
 
 function updateStorageQuotaBadge() {
@@ -255,24 +302,37 @@ function parseXlsxSheetsOfflineAsync(arrayBuffer) {
   return unzipEntriesAsync(arrayBuffer).then(function(entries) {
     var parser = new DOMParser();
     var sharedStrings = [];
-    if (entries["xl/sharedStrings.xml"]) {\n      var ssDoc = parser.parseFromString(entries["xl/sharedStrings.xml"], "application/xml");\n      var siNodes = ssDoc.getElementsByTagName("si");
+    if (entries["xl/sharedStrings.xml"]) {
+      var ssDoc = parser.parseFromString(entries["xl/sharedStrings.xml"], "application/xml");
+      var siNodes = ssDoc.getElementsByTagName("si");
       for (var i = 0; i < siNodes.length; i++) {
-        var tNodes = siNodes[i].getElementsByTagName("t");\n        var txt = "";\n        for (var j = 0; j < tNodes.length; j++) txt += tNodes[j].textContent || "";
+        var tNodes = siNodes[i].getElementsByTagName("t");
+        var txt = "";
+        for (var j = 0; j < tNodes.length; j++) txt += tNodes[j].textContent || "";
         sharedStrings.push(txt);
       }
     }
 
     var sheetDefs = [];
-    if (entries["xl/workbook.xml"]) {\n      var wbDoc = parser.parseFromString(entries["xl/workbook.xml"], "application/xml");\n      var sheetNodes = wbDoc.getElementsByTagName("sheet");
+    if (entries["xl/workbook.xml"]) {
+      var wbDoc = parser.parseFromString(entries["xl/workbook.xml"], "application/xml");
+      var sheetNodes = wbDoc.getElementsByTagName("sheet");
       var relMap = {};
-      if (entries["xl/_rels/workbook.xml.rels"]) {\n        var relsDoc = parser.parseFromString(entries["xl/_rels/workbook.xml.rels"], "application/xml");\n        var relNodes = relsDoc.getElementsByTagName("Relationship");
+      if (entries["xl/_rels/workbook.xml.rels"]) {
+        var relsDoc = parser.parseFromString(entries["xl/_rels/workbook.xml.rels"], "application/xml");
+        var relNodes = relsDoc.getElementsByTagName("Relationship");
         for (var r = 0; r < relNodes.length; r++) {
-          var rId = relNodes[r].getAttribute("Id");\n          var target = relNodes[r].getAttribute("Target") || "";\n          target = target.replace(/^\/+/, "");\n          if (target.indexOf("xl/") !== 0) target = "xl/" + target;
+          var rId = relNodes[r].getAttribute("Id");
+          var target = relNodes[r].getAttribute("Target") || "";
+          target = target.replace(/^\/+/, "");
+          if (target.indexOf("xl/") !== 0) target = "xl/" + target;
           relMap[rId] = target;
         }
       }
       for (var s = 0; s < sheetNodes.length; s++) {
-        var sName = sheetNodes[s].getAttribute("name") || ("Лист " + (s + 1));\n        var rIdAttr = sheetNodes[s].getAttribute("r:id") || sheetNodes[s].getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");\n        var path = relMap[rIdAttr] || ("xl/worksheets/sheet" + (s + 1) + ".xml");
+        var sName = sheetNodes[s].getAttribute("name") || ("Лист " + (s + 1));
+        var rIdAttr = sheetNodes[s].getAttribute("r:id") || sheetNodes[s].getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+        var path = relMap[rIdAttr] || ("xl/worksheets/sheet" + (s + 1) + ".xml");
         sheetDefs.push({ name: sName, path: path });
       }
     }
@@ -291,7 +351,8 @@ function parseXlsxSheetsOfflineAsync(arrayBuffer) {
       var def = sheetDefs[k];
       var xml = entries[def.path];
       if (!xml) continue;
-      var doc = parser.parseFromString(xml, "application/xml");\n      var rowNodes = doc.getElementsByTagName("row");
+      var doc = parser.parseFromString(xml, "application/xml");
+      var rowNodes = doc.getElementsByTagName("row");
       var rows = [];
       for (var ri = 0; ri < rowNodes.length; ri++) {
         var cNodes = rowNodes[ri].getElementsByTagName("c");
@@ -300,11 +361,16 @@ function parseXlsxSheetsOfflineAsync(arrayBuffer) {
           var c = cNodes[ci];
           var ref = c.getAttribute("r") || "";
           var colIdx = colRefToIndex(ref);
-          var cellType = c.getAttribute("t") || "";\n          var val = "";\n          if (cellType === "inlineStr") {\n            var isNodes = c.getElementsByTagName("t");\n            for (var ti = 0; ti < isNodes.length; ti++) val += isNodes[ti].textContent || "";
+          var cellType = c.getAttribute("t") || "";
+          var val = "";
+          if (cellType === "inlineStr") {
+            var isNodes = c.getElementsByTagName("t");
+            for (var ti = 0; ti < isNodes.length; ti++) val += isNodes[ti].textContent || "";
           } else {
             var vNodes = c.getElementsByTagName("v");
             if (vNodes.length > 0) {
-              var rawV = vNodes[0].textContent || "";\n              if (cellType === "s") {
+              var rawV = vNodes[0].textContent || "";
+              if (cellType === "s") {
                 var sIdx = parseInt(rawV, 10);
                 val = (sharedStrings[sIdx] !== undefined) ? sharedStrings[sIdx] : rawV;
               } else {
@@ -327,7 +393,11 @@ function parseXlsxSheetsOfflineAsync(arrayBuffer) {
 function escapeHtml(str) {
   if (str === null || str === undefined) return "";
   return String(str)
-    .replace(/&/g, "&amp;")\n    .replace(/</g, "&lt;")\n    .replace(/>/g, "&gt;")\n    .replace(/"/g, "&quot;")\n    .replace(/'/g, "&#39;");
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function renderImportPreviewSheet(sheetIdx) {
@@ -337,7 +407,9 @@ function renderImportPreviewSheet(sheetIdx) {
   var sheet = pendingImportContext.sheets[idx];
   var rows = sheet.rows || [];
 
-  var headEl = document.getElementById("importPreviewHead");\n  var bodyEl = document.getElementById("importPreviewBody");\n  var statsEl = document.getElementById("importPreviewStats");
+  var headEl = document.getElementById("importPreviewHead");
+  var bodyEl = document.getElementById("importPreviewBody");
+  var statsEl = document.getElementById("importPreviewStats");
   var maxCols = 0;
   for (var i = 0; i < Math.min(rows.length, 30); i++) {
     if (rows[i].length > maxCols) maxCols = rows[i].length;
@@ -346,7 +418,8 @@ function renderImportPreviewSheet(sheetIdx) {
 
   var headHtml = "<tr>";
   for (var c = 0; c < maxCols; c++) {
-    var hVal = (rows[0] && rows[0][c] != null) ? String(rows[0][c]) : ("Кол. " + (c + 1));\n    headHtml += '<th style="padding:6px 8px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap">' + escapeHtml(hVal) + "</th>";
+    var hVal = (rows[0] && rows[0][c] != null) ? String(rows[0][c]) : ("Кол. " + (c + 1));
+    headHtml += '<th style="padding:6px 8px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap">' + escapeHtml(hVal) + "</th>";
   }
   headHtml += "</tr>";
   headEl.innerHTML = headHtml;
@@ -356,7 +429,8 @@ function renderImportPreviewSheet(sheetIdx) {
   for (var r = 0; r < previewLimit; r++) {
     bodyHtml += "<tr>";
     for (var col = 0; col < maxCols; col++) {
-      var v = (rows[r] && rows[r][col] != null) ? String(rows[r][col]) : "";\n      bodyHtml += '<td style="padding:5px 8px;border-bottom:1px solid #f1f5f9;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escapeHtml(v) + "</td>";
+      var v = (rows[r] && rows[r][col] != null) ? String(rows[r][col]) : "";
+      bodyHtml += '<td style="padding:5px 8px;border-bottom:1px solid #f1f5f9;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escapeHtml(v) + "</td>";
     }
     bodyHtml += "</tr>";
   }
@@ -369,7 +443,10 @@ function renderImportPreviewSheet(sheetIdx) {
 
 function openImportPreviewModal(ctx) {
   pendingImportContext = ctx;
-  var sel = document.getElementById("importSheetSelect");\n  var meta = document.getElementById("importPreviewMeta");\n  meta.textContent = "Файл: " + ctx.fileName + " • Категория: " + (ctx.forcedCat || "текущая");\n  sel.innerHTML = "";
+  var sel = document.getElementById("importSheetSelect");
+  var meta = document.getElementById("importPreviewMeta");
+  meta.textContent = "Файл: " + ctx.fileName + " • Категория: " + (ctx.forcedCat || "текущая");
+  sel.innerHTML = "";
   ctx.sheets.forEach(function(s, i) {
     var opt = document.createElement("option");
     opt.value = String(i);
@@ -378,11 +455,11 @@ function openImportPreviewModal(ctx) {
   });
   sel.value = "0";
   renderImportPreviewSheet(0);
-  document.getElementById("importPreviewModal").classList.remove("hidden");
+  document.getElementById("importPreviewModal").classList.remove("hidden"); document.getElementById("importPreviewModal").classList.add("open");
 }
 
 function closeImportPreviewModal() {
-  document.getElementById("importPreviewModal").classList.add("hidden");
+  document.getElementById("importPreviewModal").classList.remove("open");
   pendingImportContext = null;
 }
 
@@ -408,37 +485,51 @@ if (installBtn) {
 }
 
 var DEFAULT_ITEMS = [
-  { sku: "CMP-001", name: "Аккумулятор Li-Ion 18650 3.7V 3400mAh", cat: "Комплектующие", unit: "шт.", qty: 120, min: 30, price: 420, loc: "Стеллаж А-1", bom: [] },\n  { sku: "CMP-002", name: "Плата BMS 3S 12V 20A с балансировкой", cat: "Комплектующие", unit: "шт.", qty: 25, min: 15, price: 310, loc: "Стеллаж А-2", bom: [] },\n  { sku: "CMP-003", name: "Светодиод ИК 850нм 3W (эмиттер)", cat: "Комплектующие", unit: "шт.", qty: 120, min: 50, price: 65, loc: "Кассетница Б-1", bom: [] },\n  { sku: "CMP-004", name: "Драйвер светодиодный DC-DC 700mA", cat: "Комплектующие", unit: "шт.", qty: 13, min: 20, price: 190, loc: "Кассетница Б-2", bom: [] },\n  { sku: "EXP-001", name: "Смазка силиконовая Molykote (туба 100г)", cat: "Расходники", unit: "шт.", qty: 6, min: 5, price: 1450, loc: "Шкаф химии В-1", bom: [] },\n  { sku: "EXP-002", name: "Припой ПОС-61 с канифолью 1.0мм (500г)", cat: "Расходники", unit: "кат.", qty: 4, min: 3, price: 1850, loc: "Стеллаж Г-1", bom: [] },
+  { sku: "CMP-001", name: "Аккумулятор Li-Ion 18650 3.7V 3400mAh", cat: "Комплектующие", unit: "шт.", qty: 120, min: 30, price: 420, loc: "Стеллаж А-1", bom: [] },
+  { sku: "CMP-002", name: "Плата BMS 3S 12V 20A с балансировкой", cat: "Комплектующие", unit: "шт.", qty: 25, min: 15, price: 310, loc: "Стеллаж А-2", bom: [] },
+  { sku: "CMP-003", name: "Светодиод ИК 850нм 3W (эмиттер)", cat: "Комплектующие", unit: "шт.", qty: 120, min: 50, price: 65, loc: "Кассетница Б-1", bom: [] },
+  { sku: "CMP-004", name: "Драйвер светодиодный DC-DC 700mA", cat: "Комплектующие", unit: "шт.", qty: 13, min: 20, price: 190, loc: "Кассетница Б-2", bom: [] },
+  { sku: "EXP-001", name: "Смазка силиконовая Molykote (туба 100г)", cat: "Расходники", unit: "шт.", qty: 6, min: 5, price: 1450, loc: "Шкаф химии В-1", bom: [] },
+  { sku: "EXP-002", name: "Припой ПОС-61 с канифолью 1.0мм (500г)", cat: "Расходники", unit: "кат.", qty: 4, min: 3, price: 1850, loc: "Стеллаж Г-1", bom: [] },
   {
     sku: "PRD-001", name: "Блок питания автономный БПА-12В", cat: "Готовые изделия", unit: "шт.", qty: 11, min: 5, price: 4800, loc: "Зона отгрузки Д-1",
     bom: [
-      { sku: "CMP-001", qty: 6 },\n      { sku: "CMP-002", qty: 1 }
+      { sku: "CMP-001", qty: 6 },
+      { sku: "CMP-002", qty: 1 }
     ]
   },
   {
     sku: "PRD-002", name: "Модуль подсветки ИК-850 в сборе", cat: "Готовые изделия", unit: "шт.", qty: 6, min: 4, price: 3200, loc: "Зона отгрузки Д-1",
     bom: [
-      { sku: "CMP-003", qty: 4 },\n      { sku: "CMP-004", qty: 1 }
+      { sku: "CMP-003", qty: 4 },
+      { sku: "CMP-004", qty: 1 }
     ]
   },
   {
     sku: "KIT-001", name: "Комплект «Автономный свет» (БПА + ИК-850)", cat: "Комплекты", unit: "компл.", qty: 3, min: 2, price: 7800, loc: "Зона отгрузки Д-2",
     bom: [
-      { sku: "PRD-001", qty: 1 },\n      { sku: "PRD-002", qty: 1 }
+      { sku: "PRD-001", qty: 1 },
+      { sku: "PRD-002", qty: 1 }
     ]
   }
 ];
 
 var DEFAULT_PARTNERS = [
-  { id: "PRT-1", type: "Поставщик", name: "ООО «ЭнергоСнаб»", contact: "+7 (495) 210-44-12, Менеджер Игорь", products: "Аккумуляторы Li-Ion 18650, платы BMS 3S 12V, разъемы", note: "Оплата по счету, доставка ТК" },\n  { id: "PRT-2", type: "Поставщик", name: "Чип и Дип / КитЛогистик", contact: "@kit_logistic_cn", products: "Светодиоды ИК 850нм, драйверы DC-DC, припой, термоусадка", note: "Поставки из РФ и Китая" },\n  { id: "PRT-3", type: "Подрядчик", name: "Сборочный участок №1 (Сергей)", contact: "+7 (916) 555-32-11", products: "Блок питания автономный БПА-12В, Модуль подсветки ИК-850", note: "Полный цикл пайки и герметизации" },\n  { id: "PRT-4", type: "Заказчик", name: "ООО «Восток-Тех»", contact: "+7 (903) 777-88-99, Дмитрий", products: "", note: "Регулярные отгрузки БПА и комплектов (СДЭК)" },\n  { id: "PRT-5", type: "Заказчик", name: "АО «СпецСвязь»", contact: "zakupki@specsvyaz.ru", products: "", note: "Модули подсветки ИК-850" }
+  { id: "PRT-1", type: "Поставщик", name: "ООО «ЭнергоСнаб»", contact: "+7 (495) 210-44-12, Менеджер Игорь", products: "Аккумуляторы Li-Ion 18650, платы BMS 3S 12V, разъемы", note: "Оплата по счету, доставка ТК" },
+  { id: "PRT-2", type: "Поставщик", name: "Чип и Дип / КитЛогистик", contact: "@kit_logistic_cn", products: "Светодиоды ИК 850нм, драйверы DC-DC, припой, термоусадка", note: "Поставки из РФ и Китая" },
+  { id: "PRT-3", type: "Подрядчик", name: "Сборочный участок №1 (Сергей)", contact: "+7 (916) 555-32-11", products: "Блок питания автономный БПА-12В, Модуль подсветки ИК-850", note: "Полный цикл пайки и герметизации" },
+  { id: "PRT-4", type: "Заказчик", name: "ООО «Восток-Тех»", contact: "+7 (903) 777-88-99, Дмитрий", products: "", note: "Регулярные отгрузки БПА и комплектов (СДЭК)" },
+  { id: "PRT-5", type: "Заказчик", name: "АО «СпецСвязь»", contact: "zakupki@specsvyaz.ru", products: "", note: "Модули подсветки ИК-850" }
 ];
 
 var DEFAULT_LOGS = [
-  { date: "04.12.2026 10:15", type: "Приход", sku: "CMP-001", name: "Аккумулятор Li-Ion 18650 3.7V 3400mAh", qty: 100, note: "ООО «ЭнергоСнаб» • УПД №412" },\n  { date: "04.12.2026 10:40", type: "Отгрузка", sku: "PRD-001", name: "Блок питания автономный БПА-12В", qty: 4, note: "ООО «Восток-Тех» • СДЭК" }
+  { date: "04.12.2026 10:15", type: "Приход", sku: "CMP-001", name: "Аккумулятор Li-Ion 18650 3.7V 3400mAh", qty: 100, note: "ООО «ЭнергоСнаб» • УПД №412" },
+  { date: "04.12.2026 10:40", type: "Отгрузка", sku: "PRD-001", name: "Блок питания автономный БПА-12В", qty: 4, note: "ООО «Восток-Тех» • СДЭК" }
 ];
 
 var DEFAULT_SHIPS = [
-  { id: "ORD-102", cust: "АО «СпецСвязь»", sku: "PRD-002", name: "Модуль подсветки ИК-850 в сборе", qty: 3, status: "Готово к отгрузке", track: "Ожидает курьера" },\n  { id: "ORD-103", cust: "ООО «Восток-Тех»", sku: "KIT-001", name: "Комплект «Автономный свет» (БПА + ИК-850)", qty: 2, status: "На упаковке", track: "СДЭК" }
+  { id: "ORD-102", cust: "АО «СпецСвязь»", sku: "PRD-002", name: "Модуль подсветки ИК-850 в сборе", qty: 3, status: "Готово к отгрузке", track: "Ожидает курьера" },
+  { id: "ORD-103", cust: "ООО «Восток-Тех»", sku: "KIT-001", name: "Комплект «Автономный свет» (БПА + ИК-850)", qty: 2, status: "На упаковке", track: "СДЭК" }
 ];
 
 function createDefaultMultiState() {
@@ -446,10 +537,14 @@ function createDefaultMultiState() {
     activeWhId: "WH-1",
     warehouses: [
       {
-        id: "WH-1",\n        name: "Основной склад",\n        desc: "Главный склад комплектующих и готовых изделий",
+        id: "WH-1",
+        name: "Основной склад",
+        desc: "Главный склад комплектующих и готовых изделий",
         items: JSON.parse(JSON.stringify(DEFAULT_ITEMS)),
         logs: JSON.parse(JSON.stringify(DEFAULT_LOGS)),
-        ships: JSON.parse(JSON.stringify(DEFAULT_SHIPS))
+        ships: JSON.parse(JSON.stringify(DEFAULT_SHIPS)),
+        snapshots: [],
+        ledger: []
       }
     ],
     partners: JSON.parse(JSON.stringify(DEFAULT_PARTNERS))
@@ -469,7 +564,9 @@ function normalizeState(parsed) {
       activeWhId: "WH-1",
       warehouses: [
         {
-          id: "WH-1",\n          name: "Основной склад",\n          desc: "Перенесено из предыдущей версии",
+          id: "WH-1",
+          name: "Основной склад",
+          desc: "Перенесено из предыдущей версии",
           items: legacyItems,
           logs: Array.isArray(parsed.logs) ? parsed.logs : [],
           ships: Array.isArray(parsed.ships) ? parsed.ships : [],
@@ -481,15 +578,22 @@ function normalizeState(parsed) {
     };
   }
   parsed.warehouses.forEach(function(w, idx) {
-    if (!w || typeof w !== "object") {\n      parsed.warehouses[idx] = { id: "WH-" + (idx + 1), name: "Склад " + (idx + 1), desc: "", items: [], logs: [], ships: [], snapshots: [], ledger: [] };
+    if (!w || typeof w !== "object") {
+      parsed.warehouses[idx] = { id: "WH-" + (idx + 1), name: "Склад " + (idx + 1), desc: "", items: [], logs: [], ships: [], snapshots: [], ledger: [] };
       return;
     }
-    if (!w.id) w.id = "WH-" + (idx + 1);\n    if (!w.name) w.name = "Склад " + (idx + 1);
+    if (!w.id) w.id = "WH-" + (idx + 1);
+    if (!w.name) w.name = "Склад " + (idx + 1);
     if (!Array.isArray(w.items)) w.items = [];
     w.items.forEach(function(i) {
       if (!i || typeof i !== "object") return;
       if (!Array.isArray(i.bom)) i.bom = [];
-      else if (typeof deduplicateLinesByCanonicalKey === "function") i.bom = deduplicateLinesByCanonicalKey(i.bom);\n      if (typeof i.qty !== "number" || isNaN(i.qty)) i.qty = Number(i.qty) || 0;\n      if (typeof i.price !== "number" || isNaN(i.price)) i.price = Number(i.price) || 0;\n      if (typeof i.min !== "number" || isNaN(i.min)) i.min = Number(i.min) || 0;\n      if (!i.unit) i.unit = "шт.";\n      if (!i.cat) i.cat = "Комплектующие";
+      else if (typeof deduplicateLinesByCanonicalKey === "function") i.bom = deduplicateLinesByCanonicalKey(i.bom);
+      if (typeof i.qty !== "number" || isNaN(i.qty)) i.qty = Number(i.qty) || 0;
+      if (typeof i.price !== "number" || isNaN(i.price)) i.price = Number(i.price) || 0;
+      if (typeof i.min !== "number" || isNaN(i.min)) i.min = Number(i.min) || 0;
+      if (!i.unit) i.unit = "шт.";
+      if (!i.cat) i.cat = "Комплектующие";
     });
     if (!Array.isArray(w.logs)) w.logs = [];
     if (!Array.isArray(w.ships)) w.ships = [];
@@ -518,7 +622,8 @@ function safeParseJsonDb(raw) {
 function loadInitialState() {
   var stEl = document.getElementById("storageStatus");
   try {
-    var rawV6 = window.localStorage.getItem("sklad_pro_v6");\n    var rawLegacy = window.localStorage.getItem("sklad_pro_v3");
+    var rawV6 = window.localStorage.getItem("sklad_pro_v6");
+    var rawLegacy = window.localStorage.getItem("sklad_pro_v3");
     storageAvailable = true;
     if (stEl) stEl.textContent = "Автосохранение активно • Офлайн";
     var p6 = safeParseJsonDb(rawV6);
@@ -533,7 +638,9 @@ function loadInitialState() {
 }
 
 var state = loadInitialState();
-var currentCat = "Все";\nvar currentPartnerType = "Все";\nvar activeTab = "stock";
+var currentCat = "Все";
+var currentPartnerType = "Все";
+var activeTab = "stock";
 
 function getActiveWh() {
   var found = state.warehouses.find(function(w) { return w.id === state.activeWhId; });
@@ -557,10 +664,14 @@ function saveState() {
 function renderWarehouseSelector() {
   var sel = document.getElementById("whSelect");
   sel.innerHTML = state.warehouses.map(function(w) {
-    var selected = (w.id === state.activeWhId) ? " selected" : "";\n    return '<option value="' + w.id + '"' + selected + '>' + w.name + ' (' + w.items.length + ' поз.)</option>';\n  }).join("");
+    var selected = (w.id === state.activeWhId) ? " selected" : "";
+    return '<option value="' + w.id + '"' + selected + '>' + w.name + ' (' + w.items.length + ' поз.)</option>';
+  }).join("");
 
   var activeWh = getActiveWh();
-  document.getElementById("logWhTitle").textContent = activeWh.name;\n  document.getElementById("shipWhTitle").textContent = activeWh.name;\n  document.getElementById("backupWhName").textContent = activeWh.name;
+  document.getElementById("logWhTitle").textContent = activeWh.name;
+  document.getElementById("shipWhTitle").textContent = activeWh.name;
+  document.getElementById("backupWhName").textContent = activeWh.name;
 }
 
 function updateKPI() {
@@ -569,13 +680,20 @@ function updateKPI() {
   var totalSum = wh.items.reduce(function(acc, i) { return acc + (i.qty * i.price); }, 0);
   document.getElementById("kpi-sum").textContent = totalSum.toLocaleString("ru-RU") + " ₽";
   var lowCount = wh.items.filter(function(i) { return i.qty <= i.min; }).length;
-  document.getElementById("kpi-low").textContent = lowCount;\n  var readyCount = wh.items.filter(function(i) { return i.cat === "Готовые изделия" || i.cat === "Комплекты"; }).reduce(function(acc, i) { return acc + i.qty; }, 0);\n  document.getElementById("kpi-ready").textContent = readyCount + " шт.";
+  document.getElementById("kpi-low").textContent = lowCount;
+  var readyCount = wh.items.filter(function(i) { return i.cat === "Готовые изделия" || i.cat === "Комплекты"; }).reduce(function(acc, i) { return acc + i.qty; }, 0);
+  document.getElementById("kpi-ready").textContent = readyCount + " шт.";
   renderWarehouseSelector();
 }
 
 
 function escAttr(str) {
-  return String(str == null ? "" : str)\n    .replace(/&/g, "&amp;")\n    .replace(/"/g, "&quot;")\n    .replace(/'/g, "&#39;")\n    .replace(/</g, "&lt;")\n    .replace(/>/g, "&gt;");
+  return String(str == null ? "" : str)
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
 }
 
 function getItemNameBySku(sku) {
@@ -586,12 +704,15 @@ function getItemNameBySku(sku) {
 
 function renderStock() {
   var wh = getActiveWh();
-  var q = document.getElementById("searchInput").value.toLowerCase();\n  var list = document.getElementById("stockList");\n  list.innerHTML = "";
+  var q = document.getElementById("searchInput").value.toLowerCase();
+  var list = document.getElementById("stockList");
+  list.innerHTML = "";
 
   var filtered = wh.items.filter(function(item) {
     var matchText = item.sku.toLowerCase().includes(q) || item.name.toLowerCase().includes(q) || (item.loc && item.loc.toLowerCase().includes(q));
     if (!matchText) return false;
-    if (currentCat === "Все") return true;\n    if (currentCat === "Дефицит") return item.qty <= item.min;
+    if (currentCat === "Все") return true;
+    if (currentCat === "Дефицит") return item.qty <= item.min;
     return item.cat === currentCat;
   });
 
@@ -604,11 +725,16 @@ function renderStock() {
   }
 
   filtered.forEach(function(item) {
-    var badgeClass = "badge-ok", badgeText = "В норме";\n    if (item.qty <= 0) { badgeClass = "badge-crit"; badgeText = "Нет в наличии"; }\n    else if (item.qty <= item.min) { badgeClass = "badge-warn"; badgeText = "Заказать!"; }
+    var badgeClass = "badge-ok", badgeText = "В норме";
+    if (item.qty <= 0) { badgeClass = "badge-crit"; badgeText = "Нет в наличии"; }
+    else if (item.qty <= item.min) { badgeClass = "badge-warn"; badgeText = "Заказать!"; }
 
-    var isAssemblable = item.cat === "Готовые изделия" || item.cat === "Комплекты";\n    var bomHtml = "";
+    var isAssemblable = item.cat === "Готовые изделия" || item.cat === "Комплекты";
+    var bomHtml = "";
     if (isAssemblable && item.bom && item.bom.length > 0) {
-      var parts = item.bom.map(function(b) { return getItemNameBySku(b.sku) + " × " + b.qty; }).join("; ");\n      var labelTitle = item.cat === "Комплекты" ? "изделия" : "комплектующие";\n      bomHtml = '<div class="bom-preview"><b>Состав (' + labelTitle + '):</b> ' + parts + '</div>';
+      var parts = item.bom.map(function(b) { return getItemNameBySku(b.sku) + " × " + b.qty; }).join("; ");
+      var labelTitle = item.cat === "Комплекты" ? "изделия" : "комплектующие";
+      bomHtml = '<div class="bom-preview"><b>Состав (' + labelTitle + '):</b> ' + parts + '</div>';
     }
 
     var safeSku = escAttr(item.sku);
@@ -616,24 +742,36 @@ function renderStock() {
       ? '<button type="button" class="btn-op btn-build" data-build-sku="' + safeSku + '">⚙️ Собрать</button>'
       : '';
 
-    var card = document.createElement("div");\n    card.className = "item-card";
+    var card = document.createElement("div");
+    card.className = "item-card";
     card.innerHTML =
       '<div>' +
         '<div class="item-top">' +
           '<div>' +
-            '<span class="item-sku">' + item.sku + '</span>' +\n            '<span class="item-cat"> • ' + item.cat + '</span>' +\n            '<div class="item-name">' + item.name + '</div>' +
+            '<span class="item-sku">' + item.sku + '</span>' +
+            '<span class="item-cat"> • ' + item.cat + '</span>' +
+            '<div class="item-name">' + item.name + '</div>' +
           '</div>' +
           '<span class="badge ' + badgeClass + '">' + badgeText + '</span>' +
         '</div>' +
-        '<div class="item-meta" style="margin-top:8px;">' +\n          '<span>📍 ' + (item.loc || "Не указано") + '</span>' +\n          '<span>💰 ' + item.price.toLocaleString("ru-RU") + ' ₽ / ' + item.unit + '</span>' +
+        '<div class="item-meta" style="margin-top:8px;">' +
+          '<span>📍 ' + (item.loc || "Не указано") + '</span>' +
+          '<span>💰 ' + item.price.toLocaleString("ru-RU") + ' ₽ / ' + item.unit + '</span>' +
         '</div>' +
         (bomHtml ? '<div style="margin-top:8px;">' + bomHtml + '</div>' : '') +
       '</div>' +
-      '<div class="item-bottom">' +\n        '<div class="stock-box">' +\n          '<span class="stock-num">' + item.qty + '</span>' +\n          '<span class="stock-unit">' + item.unit + '</span>' +\n          '<span class="stock-min">(мин: ' + item.min + ')</span>' +
+      '<div class="item-bottom">' +
+        '<div class="stock-box">' +
+          '<span class="stock-num">' + item.qty + '</span>' +
+          '<span class="stock-unit">' + item.unit + '</span>' +
+          '<span class="stock-min">(мин: ' + item.min + ')</span>' +
         '</div>' +
         '<div class="action-btns">' +
           buildBtnHtml +
-          '<button type="button" class="btn-op btn-in" data-sku="' + safeSku + '" data-op="Приход">+ Приход</button>' +\n          '<button type="button" class="btn-op btn-out" data-sku="' + safeSku + '" data-op="Расход">− Расход</button>' +\n          '<button type="button" class="btn-op btn-edit" data-edit-sku="' + safeSku + '" title="Редактировать">✏️</button>' +\n          '<button type="button" class="btn-op btn-del" data-del-sku="' + safeSku + '" title="Удалить">🗑️</button>' +
+          '<button type="button" class="btn-op btn-in" data-sku="' + safeSku + '" data-op="Приход">+ Приход</button>' +
+          '<button type="button" class="btn-op btn-out" data-sku="' + safeSku + '" data-op="Расход">− Расход</button>' +
+          '<button type="button" class="btn-op btn-edit" data-edit-sku="' + safeSku + '" title="Редактировать">✏️</button>' +
+          '<button type="button" class="btn-op btn-del" data-del-sku="' + safeSku + '" title="Удалить">🗑️</button>' +
         '</div>' +
       '</div>';
     list.appendChild(card);
@@ -641,7 +779,8 @@ function renderStock() {
 }
 
 function findLedgerDocIdForLog(wh, logEntry) {
-  if (!wh || !Array.isArray(wh.ledger) || !logEntry) return "";\n  var note = String(logEntry.note || "");
+  if (!wh || !Array.isArray(wh.ledger) || !logEntry) return "";
+  var note = String(logEntry.note || "");
   var m = note.match(/\b(ORD-\d+|ASM-\d+|DOC-[A-Za-z0-9_-]+)\b/);
   if (!m) return "";
   var candidate = m[1];
@@ -654,22 +793,29 @@ function findLedgerDocIdForLog(wh, logEntry) {
 function renderLogs() {
   var wh = getActiveWh();
   ensureWarehouseLedger(wh);
-  var list = document.getElementById("logList");\n  list.innerHTML = "";
+  var list = document.getElementById("logList");
+  list.innerHTML = "";
   if (wh.logs.length === 0) {
     list.innerHTML = '<div style="text-align:center; padding:30px; color:var(--muted);">История операций по этому складу пуста</div>';
     return;
   }
   wh.logs.slice().reverse().forEach(function(l) {
-    var isPlus = l.type === "Приход" || l.type === "Сборка (+)";\n    var color = isPlus ? "var(--success)" : (l.type === "Отгрузка" ? "var(--primary)" : "var(--warning)");\n    var sign = isPlus ? "+" : "−";
+    var isPlus = l.type === "Приход" || l.type === "Сборка (+)";
+    var color = isPlus ? "var(--success)" : (l.type === "Отгрузка" ? "var(--primary)" : "var(--warning)");
+    var sign = isPlus ? "+" : "−";
     var docId = findLedgerDocIdForLog(wh, l);
     var rbBtn = docId
       ? '<button type="button" class="btn-op" data-rollback-doc="' + escapeHtml(docId) + '" title="Откатить документ ' + escapeHtml(docId) + '">↩️</button>'
       : '';
-    var el = document.createElement("div");\n    el.className = "log-card";
+    var el = document.createElement("div");
+    el.className = "log-card";
     el.innerHTML =
-      '<div class="log-info">' +\n        '<h4>' + escapeHtml(l.name) + ' <span style="font-size:11px; color:var(--muted);">(' + escapeHtml(l.sku) + ')</span></h4>' +\n        '<p>' + escapeHtml(l.date) + ' • <b>' + escapeHtml(l.type) + '</b> • ' + escapeHtml(l.note || "Без примечания") + (docId ? (' • <span style="color:var(--muted);">' + escapeHtml(docId) + '</span>') : '') + '</p>' +
+      '<div class="log-info">' +
+        '<h4>' + escapeHtml(l.name) + ' <span style="font-size:11px; color:var(--muted);">(' + escapeHtml(l.sku) + ')</span></h4>' +
+        '<p>' + escapeHtml(l.date) + ' • <b>' + escapeHtml(l.type) + '</b> • ' + escapeHtml(l.note || "Без примечания") + (docId ? (' • <span style="color:var(--muted);">' + escapeHtml(docId) + '</span>') : '') + '</p>' +
       '</div>' +
-      '<div style="display:flex;align-items:center;gap:8px;">' +\n        '<div class="log-qty" style="color:' + color + '">' + sign + escapeHtml(String(l.qty)) + '</div>' +
+      '<div style="display:flex;align-items:center;gap:8px;">' +
+        '<div class="log-qty" style="color:' + color + '">' + sign + escapeHtml(String(l.qty)) + '</div>' +
         rbBtn +
       '</div>';
     list.appendChild(el);
@@ -678,7 +824,8 @@ function renderLogs() {
 
 function renderShips() {
   var wh = getActiveWh();
-  var list = document.getElementById("shipList");\n  list.innerHTML = "";
+  var list = document.getElementById("shipList");
+  list.innerHTML = "";
   if (wh.ships.length === 0) {
     list.innerHTML = '<div style="text-align:center; padding:30px; color:var(--muted); grid-column:1/-1;">Заказов на отгрузку с этого склада нет</div>';
     return;
@@ -686,17 +833,25 @@ function renderShips() {
   wh.ships.forEach(function(s, idx) {
     var isDone = s.status === "Отгружено";
     var actionBtn = !isDone
-      ? '<button type="button" class="btn-op btn-ship" data-ship-idx="' + idx + '">Отгрузить</button>'\n      : '<span style="font-size:12px; color:var(--success); font-weight:700;">✓ Списано</span>';\n    var el = document.createElement("div");\n    el.className = "item-card";
+      ? '<button type="button" class="btn-op btn-ship" data-ship-idx="' + idx + '">Отгрузить</button>'
+      : '<span style="font-size:12px; color:var(--success); font-weight:700;">✓ Списано</span>';
+    var el = document.createElement("div");
+    el.className = "item-card";
     el.innerHTML =
       '<div class="item-top">' +
         '<div>' +
-          '<span class="item-sku">' + s.id + '</span>' +\n          '<span class="item-cat"> • ' + s.cust + '</span>' +\n          '<div class="item-name">' + s.name + ' — ' + s.qty + ' шт.</div>' +
+          '<span class="item-sku">' + s.id + '</span>' +
+          '<span class="item-cat"> • ' + s.cust + '</span>' +
+          '<div class="item-name">' + s.name + ' — ' + s.qty + ' шт.</div>' +
         '</div>' +
         '<span class="badge ' + (isDone ? 'badge-ok' : 'badge-warn') + '">' + escapeHtml(s.status) + '</span>' +
       '</div>' +
-      '<div class="item-bottom">' +\n        '<span style="font-size:12px; color:var(--muted);">🚚 ' + escapeHtml(s.track || "—") + (s.shippedAt ? (' • ' + escapeHtml(new Date(s.shippedAt).toLocaleDateString("ru-RU"))) : '') + '</span>' +\n        '<div class="action-btns">' +
+      '<div class="item-bottom">' +
+        '<span style="font-size:12px; color:var(--muted);">🚚 ' + escapeHtml(s.track || "—") + (s.shippedAt ? (' • ' + escapeHtml(new Date(s.shippedAt).toLocaleDateString("ru-RU"))) : '') + '</span>' +
+        '<div class="action-btns">' +
           actionBtn +
-          (s.snapshotId ? ('<button type="button" class="btn-op" data-snap-id="' + escapeHtml(s.snapshotId) + '" title="Снимок / накладная">📄</button>') : '') +\n          '<button type="button" class="btn-op btn-del" data-del-ship="' + idx + '" title="Удалить заказ">🗑️</button>' +
+          (s.snapshotId ? ('<button type="button" class="btn-op" data-snap-id="' + escapeHtml(s.snapshotId) + '" title="Снимок / накладная">📄</button>') : '') +
+          '<button type="button" class="btn-op btn-del" data-del-ship="' + idx + '" title="Удалить заказ">🗑️</button>' +
         '</div>' +
       '</div>';
     list.appendChild(el);
@@ -704,7 +859,9 @@ function renderShips() {
 }
 
 function renderPartners() {
-  var q = document.getElementById("partnerSearch").value.toLowerCase();\n  var list = document.getElementById("partnerList");\n  list.innerHTML = "";
+  var q = document.getElementById("partnerSearch").value.toLowerCase();
+  var list = document.getElementById("partnerList");
+  list.innerHTML = "";
 
   var filtered = state.partners.filter(function(p) {
     var matchText = p.name.toLowerCase().includes(q) ||
@@ -722,23 +879,32 @@ function renderPartners() {
   }
 
   filtered.forEach(function(p) {
-    var badgeClass = "badge-blue";\n    if (p.type === "Поставщик") badgeClass = "badge-ok";\n    else if (p.type === "Подрядчик") badgeClass = "badge-purple";
+    var badgeClass = "badge-blue";
+    if (p.type === "Поставщик") badgeClass = "badge-ok";
+    else if (p.type === "Подрядчик") badgeClass = "badge-purple";
 
     var productsHtml = "";
     if (p.products && p.products.trim()) {
-      var prodTitle = p.type === "Подрядчик" ? "Изготавливаемая продукция:" : (p.type === "Поставщик" ? "Поставляемая продукция:" : "Продукция:");\n      productsHtml = '<div class="bom-preview" style="margin-top:6px;"><b>' + prodTitle + '</b> ' + escAttr(p.products) + '</div>';
+      var prodTitle = p.type === "Подрядчик" ? "Изготавливаемая продукция:" : (p.type === "Поставщик" ? "Поставляемая продукция:" : "Продукция:");
+      productsHtml = '<div class="bom-preview" style="margin-top:6px;"><b>' + prodTitle + '</b> ' + escAttr(p.products) + '</div>';
     }
-    var noteHtml = p.note ? '<div style="font-size:12px; color:var(--muted);">📝 ' + escAttr(p.note) + '</div>' : '';\n    var card = document.createElement("div");\n    card.className = "item-card";
+    var noteHtml = p.note ? '<div style="font-size:12px; color:var(--muted);">📝 ' + escAttr(p.note) + '</div>' : '';
+    var card = document.createElement("div");
+    card.className = "item-card";
     card.innerHTML =
       '<div>' +
         '<div class="item-top">' +
           '<div>' +
-            '<span class="badge ' + badgeClass + '">' + escAttr(p.type) + '</span>' +\n            '<div class="item-name" style="margin-top:6px;">' + escAttr(p.name) + '</div>' +
+            '<span class="badge ' + badgeClass + '">' + escAttr(p.type) + '</span>' +
+            '<div class="item-name" style="margin-top:6px;">' + escAttr(p.name) + '</div>' +
           '</div>' +
-          '<div class="action-btns">' +\n            '<button type="button" class="btn-op btn-edit" data-edit-partner="' + escAttr(p.id) + '">✏️</button>' +\n            '<button type="button" class="btn-op btn-del" data-del-partner="' + escAttr(p.id) + '">🗑️</button>' +
+          '<div class="action-btns">' +
+            '<button type="button" class="btn-op btn-edit" data-edit-partner="' + escAttr(p.id) + '">✏️</button>' +
+            '<button type="button" class="btn-op btn-del" data-del-partner="' + escAttr(p.id) + '">🗑️</button>' +
           '</div>' +
         '</div>' +
-        '<div class="item-meta" style="margin-top:6px;">' +\n          '<span>📞 ' + escAttr(p.contact || "Контакт не указан") + '</span>' +
+        '<div class="item-meta" style="margin-top:6px;">' +
+          '<span>📞 ' + escAttr(p.contact || "Контакт не указан") + '</span>' +
         '</div>' +
         productsHtml +
       '</div>' +
@@ -755,9 +921,13 @@ function renderWarehousesModalList() {
       ? '<button type="button" class="btn-op btn-del" data-del-wh="' + w.id + '" title="Удалить склад">🗑️</button>'
       : '';
     return (
-      '<div class="wh-list-item ' + (isCurrent ? 'active-wh' : '') + '">' +\n        '<div style="flex:1; cursor:pointer;" data-select-wh="' + w.id + '">' +\n          '<div style="font-weight:700; font-size:14px;">' + (isCurrent ? '✅ ' : '🏭 ') + w.name + '</div>' +\n          '<div style="font-size:11px; color:var(--muted);">Позиций: ' + w.items.length + (w.desc ? ' • ' + w.desc : '') + '</div>' +
+      '<div class="wh-list-item ' + (isCurrent ? 'active-wh' : '') + '">' +
+        '<div style="flex:1; cursor:pointer;" data-select-wh="' + w.id + '">' +
+          '<div style="font-weight:700; font-size:14px;">' + (isCurrent ? '✅ ' : '🏭 ') + w.name + '</div>' +
+          '<div style="font-size:11px; color:var(--muted);">Позиций: ' + w.items.length + (w.desc ? ' • ' + w.desc : '') + '</div>' +
         '</div>' +
-        '<div class="action-btns">' +\n          '<button type="button" class="btn-op btn-edit" data-edit-wh="' + w.id + '" title="Переименовать склад">✏️</button>' +
+        '<div class="action-btns">' +
+          '<button type="button" class="btn-op btn-edit" data-edit-wh="' + w.id + '" title="Переименовать склад">✏️</button>' +
           delBtn +
         '</div>' +
       '</div>'
@@ -766,7 +936,11 @@ function renderWarehousesModalList() {
 }
 
 function resetWhForm() {
-  document.getElementById("whFormTitle").textContent = "➕ Добавить новый склад";\n  document.getElementById("editWhId").value = "";\n  document.getElementById("whNameInput").value = "";\n  document.getElementById("whDescInput").value = "";\n  document.getElementById("btnCancelWhEdit").classList.add("hidden");
+  document.getElementById("whFormTitle").textContent = "➕ Добавить новый склад";
+  document.getElementById("editWhId").value = "";
+  document.getElementById("whNameInput").value = "";
+  document.getElementById("whDescInput").value = "";
+  document.getElementById("btnCancelWhEdit").classList.add("hidden");
 }
 
 function clearCurrentWarehouseAction() {
@@ -787,7 +961,9 @@ function clearCurrentWarehouseAction() {
   wh.items = [];
   wh.logs.push({
     date: now,
-    type: "Расход",\n    sku: "CLEAR",\n    name: "Полная очистка склада («" + wh.name + "»)",
+    type: "Расход",
+    sku: "CLEAR",
+    name: "Полная очистка склада («" + wh.name + "»)",
     qty: countRemoved,
     note: "Удалены все позиции"
   });
@@ -813,7 +989,12 @@ function downloadFile(content, filename, mime) {
 }
 
 function updateBomVisibility() {
-  var cat = document.getElementById("newCat").value;\n  var bomSec = document.getElementById("bomSection");\n  var isKitOrProd = (cat === "Готовые изделия" || cat === "Комплекты");\n  bomSec.classList.toggle("hidden", !isKitOrProd);\n  document.getElementById("bomSectionTitle").textContent =\n    cat === "Комплекты" ? "Состав комплекта (из готовых изделий):" : "Спецификация (из комплектующих/расходников):";
+  var cat = document.getElementById("newCat").value;
+  var bomSec = document.getElementById("bomSection");
+  var isKitOrProd = (cat === "Готовые изделия" || cat === "Комплекты");
+  bomSec.classList.toggle("hidden", !isKitOrProd);
+  document.getElementById("bomSectionTitle").textContent =
+    cat === "Комплекты" ? "Состав комплекта (из готовых изделий):" : "Спецификация (из комплектующих/расходников):";
   recalcBomHint();
 }
 
@@ -821,11 +1002,14 @@ function addBomRowUI(selectedSku, qty) {
   var wh = getActiveWh();
   selectedSku = selectedSku || "";
   qty = qty || 1;
-  var cat = document.getElementById("newCat").value;\n  var currentEditingSku = document.getElementById("editOriginalSku").value;\n  var container = document.getElementById("bomRowsContainer");
+  var cat = document.getElementById("newCat").value;
+  var currentEditingSku = document.getElementById("editOriginalSku").value;
+  var container = document.getElementById("bomRowsContainer");
 
   var availableItems = wh.items.filter(function(i) {
     if (i.sku === currentEditingSku) return false;
-    if (cat === "Комплекты") return i.cat === "Готовые изделия" || i.cat === "Комплектующие" || i.cat === "Расходники";\n    return i.cat === "Комплектующие" || i.cat === "Расходники" || i.cat === "Готовые изделия";
+    if (cat === "Комплекты") return i.cat === "Готовые изделия" || i.cat === "Комплектующие" || i.cat === "Расходники";
+    return i.cat === "Комплектующие" || i.cat === "Расходники" || i.cat === "Готовые изделия";
   });
 
   if (availableItems.length === 0) {
@@ -833,12 +1017,17 @@ function addBomRowUI(selectedSku, qty) {
     return;
   }
 
-  var row = document.createElement("div");\n  row.className = "bom-row";
+  var row = document.createElement("div");
+  row.className = "bom-row";
   var optionsHtml = availableItems.map(function(i) {
-    var sel = (i.sku === selectedSku) ? " selected" : "";\n    return '<option value="' + escAttr(i.sku) + '"' + sel + '>' + escAttr(i.sku) + ' — ' + escAttr(i.name) + ' (' + i.price + '₽)</option>';\n  }).join("");
+    var sel = (i.sku === selectedSku) ? " selected" : "";
+    return '<option value="' + escAttr(i.sku) + '"' + sel + '>' + escAttr(i.sku) + ' — ' + escAttr(i.name) + ' (' + i.price + '₽)</option>';
+  }).join("");
 
   row.innerHTML =
-    '<select class="bom-sku-sel">' + optionsHtml + '</select>' +\n    '<input type="number" class="bom-qty-inp" min="1" step="1" value="' + qty + '">' +\n    '<button type="button" class="btn-op btn-del" style="padding:6px 9px;">✕</button>';
+    '<select class="bom-sku-sel">' + optionsHtml + '</select>' +
+    '<input type="number" class="bom-qty-inp" min="1" step="1" value="' + qty + '">' +
+    '<button type="button" class="btn-op btn-del" style="padding:6px 9px;">✕</button>';
 
   row.querySelector("button").addEventListener("click", function() {
     pushBomUndoSnapshot();
@@ -858,7 +1047,9 @@ var bomUndoStack = [];
 
 function getCurrentBomEditorArray() {
   var arr = [];
-  document.querySelectorAll("#bomRowsContainer .bom-row").forEach(function(r) {\n    var bSku = r.querySelector(".bom-sku-sel").value;\n    var bQty = parseInt(r.querySelector(".bom-qty-inp").value, 10) || 1;
+  document.querySelectorAll("#bomRowsContainer .bom-row").forEach(function(r) {
+    var bSku = r.querySelector(".bom-sku-sel").value;
+    var bQty = parseInt(r.querySelector(".bom-qty-inp").value, 10) || 1;
     if (bSku && bQty > 0) arr.push({ sku: bSku, qty: bQty });
   });
   return arr;
@@ -869,7 +1060,8 @@ function updateBomUndoBtnUI() {
   if (!btn) return;
   var has = bomUndoStack.length > 0;
   btn.disabled = !has;
-  btn.style.opacity = has ? "1" : "0.55";\n  btn.textContent = has ? ("↩️ Назад (" + bomUndoStack.length + ")") : "↩️ Назад";
+  btn.style.opacity = has ? "1" : "0.55";
+  btn.textContent = has ? ("↩️ Назад (" + bomUndoStack.length + ")") : "↩️ Назад";
 }
 
 function pushBomUndoSnapshot() {
@@ -879,7 +1071,8 @@ function pushBomUndoSnapshot() {
 }
 
 function restoreBomEditorFromArray(arr) {
-  var container = document.getElementById("bomRowsContainer");\n  container.innerHTML = "";
+  var container = document.getElementById("bomRowsContainer");
+  container.innerHTML = "";
   arr.forEach(function(b) { addBomRowUI(b.sku, b.qty); });
   recalcBomHint();
 }
@@ -899,16 +1092,25 @@ document.getElementById("btnClearBomRows").addEventListener("click", function() 
   recalcBomHint();
 });
 
-document.getElementById("btnToggleManualBom").addEventListener("click", function() {\n  var box = document.getElementById("manualBomBox");\n  box.classList.toggle("hidden");\n  if (!box.classList.contains("hidden")) {\n    document.getElementById("manBomName").focus();
+document.getElementById("btnToggleManualBom").addEventListener("click", function() {
+  var box = document.getElementById("manualBomBox");
+  box.classList.toggle("hidden");
+  if (!box.classList.contains("hidden")) {
+    document.getElementById("manBomName").focus();
   }
 });
 
-document.getElementById("btnCancelManualBom").addEventListener("click", function() {\n  document.getElementById("manualBomBox").classList.add("hidden");
+document.getElementById("btnCancelManualBom").addEventListener("click", function() {
+  document.getElementById("manualBomBox").classList.add("hidden");
 });
 
 document.getElementById("btnConfirmManualBom").addEventListener("click", function() {
   var wh = getActiveWh();
-  var name = document.getElementById("manBomName").value.trim();\n  var rawSku = document.getElementById("manBomSku").value.trim();\n  var qty = parseInt(document.getElementById("manBomQty").value, 10) || 1;\n  var cat = document.getElementById("manBomCat").value || "Комплектующие";\n  var price = parseFloat(document.getElementById("manBomPrice").value) || 0;
+  var name = document.getElementById("manBomName").value.trim();
+  var rawSku = document.getElementById("manBomSku").value.trim();
+  var qty = parseInt(document.getElementById("manBomQty").value, 10) || 1;
+  var cat = document.getElementById("manBomCat").value || "Комплектующие";
+  var price = parseFloat(document.getElementById("manBomPrice").value) || 0;
 
   if (!name && !rawSku) return alert("Введите наименование или артикул компонента");
   if (qty <= 0) qty = 1;
@@ -921,7 +1123,8 @@ document.getElementById("btnConfirmManualBom").addEventListener("click", functio
   if (!existing && name) existing = wh.items.find(function(i) { return i.name.toLowerCase() === name.toLowerCase(); });
 
   if (!existing) {
-    pushUndoSnapshot("Добавление компонента вручную: " + (name || rawSku));\n    var prefix = cat === "Расходники" ? "EXP-" : (cat === "Готовые изделия" ? "PRD-" : "CMP-");
+    pushUndoSnapshot("Добавление компонента вручную: " + (name || rawSku));
+    var prefix = cat === "Расходники" ? "EXP-" : (cat === "Готовые изделия" ? "PRD-" : "CMP-");
     var newSku = rawSku || (prefix + (wh.items.length + 101));
     while (wh.items.some(function(i) { return i.sku.toLowerCase() === newSku.toLowerCase(); })) {
       newSku += "-1";
@@ -943,7 +1146,11 @@ document.getElementById("btnConfirmManualBom").addEventListener("click", functio
   }
 
   addBomRowUI(existing.sku, qty);
-  document.getElementById("manBomName").value = "";\n  document.getElementById("manBomSku").value = "";\n  document.getElementById("manBomQty").value = "1";\n  document.getElementById("manBomPrice").value = "0";\n  document.getElementById("manualBomBox").classList.add("hidden");
+  document.getElementById("manBomName").value = "";
+  document.getElementById("manBomSku").value = "";
+  document.getElementById("manBomQty").value = "1";
+  document.getElementById("manBomPrice").value = "0";
+  document.getElementById("manualBomBox").classList.add("hidden");
 });
 
 
@@ -952,11 +1159,14 @@ function recalcBomHint() {
   var rows = document.querySelectorAll("#bomRowsContainer .bom-row");
   var sum = 0;
   rows.forEach(function(r) {
-    var sku = r.querySelector(".bom-sku-sel").value;\n    var q = parseFloat(r.querySelector(".bom-qty-inp").value) || 0;
+    var sku = r.querySelector(".bom-sku-sel").value;
+    var q = parseFloat(r.querySelector(".bom-qty-inp").value) || 0;
     var item = wh.items.find(function(i) { return i.sku === sku; });
     if (item) sum += item.price * q;
   });
-  document.getElementById("bomCostHint").textContent = rows.length > 0\n    ? "Расчетная себестоимость компонентов: " + sum.toLocaleString("ru-RU") + " ₽"\n    : "Добавьте позиции вручную или загрузите файл КД";
+  document.getElementById("bomCostHint").textContent = rows.length > 0
+    ? "Расчетная себестоимость компонентов: " + sum.toLocaleString("ru-RU") + " ₽"
+    : "Добавьте позиции вручную или загрузите файл КД";
 }
 
 function processParsedBomRows(rowsArray, fileName) {
@@ -968,9 +1178,12 @@ function processParsedBomRows(rowsArray, fileName) {
   var createdNewItems = 0;
 
   rowsArray.forEach(function(entry) {
-    var rawSku = String(entry.sku || "").trim();\n    var rawName = String(entry.name || "").trim();
+    var rawSku = String(entry.sku || "").trim();
+    var rawName = String(entry.name || "").trim();
     var qty = parseInt(entry.qty, 10) || 1;
-    var unit = String(entry.unit || "шт.").trim() || "шт.";\n    var cat = String(entry.cat || "Комплектующие").trim() || "Комплектующие";\n    var price = parseFloat(String(entry.price || "0").replace(",", ".").replace(/\s+/g, "")) || 0;
+    var unit = String(entry.unit || "шт.").trim() || "шт.";
+    var cat = String(entry.cat || "Комплектующие").trim() || "Комплектующие";
+    var price = parseFloat(String(entry.price || "0").replace(",", ".").replace(/\s+/g, "")) || 0;
 
     if (!rawSku && !rawName) return;
     if (qty <= 0) qty = 1;
@@ -988,7 +1201,8 @@ function processParsedBomRows(rowsArray, fileName) {
       while (wh.items.some(function(i) { return i.sku.toLowerCase() === newGeneratedSku.toLowerCase(); })) {
         newGeneratedSku += "-1";
       }
-      var validCats = ["Комплектующие", "Расходники", "Готовые изделия", "Комплекты"];\n      if (validCats.indexOf(cat) === -1) cat = "Комплектующие";
+      var validCats = ["Комплектующие", "Расходники", "Готовые изделия", "Комплекты"];
+      if (validCats.indexOf(cat) === -1) cat = "Комплектующие";
 
       existing = {
         sku: newGeneratedSku,
@@ -1018,7 +1232,10 @@ function processParsedBomRows(rowsArray, fileName) {
 
   if (addedToBom > 0) {
     alert(
-      "Спецификация из «" + fileName + "» загружена!\n" +\n      "• Добавлено в состав изделия: " + addedToBom + " поз.\n" +\n      "• Новых карточек создано на складе (с остатком 0): " + createdNewItems + " поз.\n\n" +\n      "Не забудьте нажать «Сохранить» внизу формы."
+      "Спецификация из «" + fileName + "» загружена!\n" +
+      "• Добавлено в состав изделия: " + addedToBom + " поз.\n" +
+      "• Новых карточек создано на складе (с остатком 0): " + createdNewItems + " поз.\n\n" +
+      "Не забудьте нажать «Сохранить» внизу формы."
     );
   } else {
     alert("Не удалось распознать позиции в файле. Проверьте, что в таблице есть столбцы: Артикул, Наименование, Количество.");
@@ -1030,45 +1247,61 @@ function detectColumnMap(headerRow) {
   if (!Array.isArray(headerRow)) return map;
 
   headerRow.forEach(function(cell, idx) {
-    var h = String(cell == null ? "" : cell).toLowerCase().trim();\n    if (!h || h === "№" || h === "no" || h === "n" || h.indexOf("№ п/п") !== -1) return;
+    var h = String(cell == null ? "" : cell).toLowerCase().trim();
+    if (!h || h === "№" || h === "no" || h === "n" || h.indexOf("№ п/п") !== -1) return;
 
     if (map.sku === -1 && (
-      h.indexOf("артикул") !== -1 || h === "арт" || h.indexOf("арт.") !== -1 ||\n      h.indexOf("sku") !== -1 || h.indexOf("обозначение") !== -1 ||\n      h === "код" || h.indexOf("код товара") !== -1 || h.indexOf("код позиции") !== -1 ||\n      h.indexOf("part") !== -1 || h.indexOf("децимал") !== -1
+      h.indexOf("артикул") !== -1 || h === "арт" || h.indexOf("арт.") !== -1 ||
+      h.indexOf("sku") !== -1 || h.indexOf("обозначение") !== -1 ||
+      h === "код" || h.indexOf("код товара") !== -1 || h.indexOf("код позиции") !== -1 ||
+      h.indexOf("part") !== -1 || h.indexOf("децимал") !== -1
     )) {
       map.sku = idx;
       map.matchedCount++;
     } else if (map.name === -1 && (
-      h.indexOf("наименование") !== -1 || h.indexOf("название") !== -1 ||\n      h.indexOf("позиция") !== -1 || h.indexOf("товар") !== -1 ||\n      h.indexOf("изделие") !== -1 || h.indexOf("деталь") !== -1 ||\n      h.indexOf("компонент") !== -1 || h.indexOf("материал") !== -1 ||\n      h === "name" || h === "title" || h.indexOf("описание") !== -1
+      h.indexOf("наименование") !== -1 || h.indexOf("название") !== -1 ||
+      h.indexOf("позиция") !== -1 || h.indexOf("товар") !== -1 ||
+      h.indexOf("изделие") !== -1 || h.indexOf("деталь") !== -1 ||
+      h.indexOf("компонент") !== -1 || h.indexOf("материал") !== -1 ||
+      h === "name" || h === "title" || h.indexOf("описание") !== -1
     )) {
       map.name = idx;
       map.matchedCount++;
     } else if (map.qty === -1 && (
-      h.indexOf("количество") !== -1 || h.indexOf("кол-во") !== -1 ||\n      h.indexOf("кол.") !== -1 || h === "кол" || h.indexOf("остаток") !== -1 ||\n      h.indexOf("qty") !== -1 || h.indexOf("count") !== -1 || h.indexOf("шт") !== -1
+      h.indexOf("количество") !== -1 || h.indexOf("кол-во") !== -1 ||
+      h.indexOf("кол.") !== -1 || h === "кол" || h.indexOf("остаток") !== -1 ||
+      h.indexOf("qty") !== -1 || h.indexOf("count") !== -1 || h.indexOf("шт") !== -1
     )) {
       map.qty = idx;
       map.matchedCount++;
     } else if (map.price === -1 && (
-      h.indexOf("цена") !== -1 || h.indexOf("стоимость") !== -1 ||\n      h.indexOf("прайс") !== -1 || h === "price" || h === "cost"
+      h.indexOf("цена") !== -1 || h.indexOf("стоимость") !== -1 ||
+      h.indexOf("прайс") !== -1 || h === "price" || h === "cost"
     )) {
       map.price = idx;
       map.matchedCount++;
     } else if (map.unit === -1 && (
-      h.indexOf("ед.") !== -1 || h.indexOf("единиц") !== -1 ||\n      h === "ед" || h === "unit" || h.indexOf("изм") !== -1
+      h.indexOf("ед.") !== -1 || h.indexOf("единиц") !== -1 ||
+      h === "ед" || h === "unit" || h.indexOf("изм") !== -1
     )) {
       map.unit = idx;
       map.matchedCount++;
     } else if (map.cat === -1 && (
-      h.indexOf("категор") !== -1 || h.indexOf("группа") !== -1 ||\n      h.indexOf("раздел") !== -1 || h.indexOf("тип") !== -1 || h === "category"
+      h.indexOf("категор") !== -1 || h.indexOf("группа") !== -1 ||
+      h.indexOf("раздел") !== -1 || h.indexOf("тип") !== -1 || h === "category"
     )) {
       map.cat = idx;
       map.matchedCount++;
     } else if (map.min === -1 && (
-      h.indexOf("мин") !== -1 || h.indexOf("неснижаем") !== -1 ||\n      h.indexOf("резерв") !== -1 || h.indexOf("порог") !== -1
+      h.indexOf("мин") !== -1 || h.indexOf("неснижаем") !== -1 ||
+      h.indexOf("резерв") !== -1 || h.indexOf("порог") !== -1
     )) {
       map.min = idx;
       map.matchedCount++;
     } else if (map.loc === -1 && (
-      h.indexOf("место") !== -1 || h.indexOf("стеллаж") !== -1 ||\n      h.indexOf("полка") !== -1 || h.indexOf("ячейка") !== -1 ||\n      h.indexOf("хранен") !== -1 || h.indexOf("зона") !== -1 || h === "location"
+      h.indexOf("место") !== -1 || h.indexOf("стеллаж") !== -1 ||
+      h.indexOf("полка") !== -1 || h.indexOf("ячейка") !== -1 ||
+      h.indexOf("хранен") !== -1 || h.indexOf("зона") !== -1 || h === "location"
     )) {
       map.loc = idx;
       map.matchedCount++;
@@ -1079,7 +1312,8 @@ function detectColumnMap(headerRow) {
 }
 
 function parseNumberFlexible(val, fallback) {
-  if (val === undefined || val === null || String(val).trim() === "") return fallback;\n  var cleaned = String(val).replace(/\s+/g, "").replace(",", ".");
+  if (val === undefined || val === null || String(val).trim() === "") return fallback;
+  var cleaned = String(val).replace(/\s+/g, "").replace(",", ".");
   var num = parseFloat(cleaned);
   return isNaN(num) ? fallback : num;
 }
@@ -1110,14 +1344,16 @@ function mapRowsSmart(rows2D, defaultQty) {
     if (cols.length < 1) continue;
 
     if (headerRowIdx !== -1 && colMap) {
-      var skuVal = colMap.sku !== -1 ? (cols[colMap.sku] || "") : "";\n      var nameVal = colMap.name !== -1 ? (cols[colMap.name] || "") : "";
+      var skuVal = colMap.sku !== -1 ? (cols[colMap.sku] || "") : "";
+      var nameVal = colMap.name !== -1 ? (cols[colMap.name] || "") : "";
       if (!skuVal && !nameVal) continue;
 
       var lowCheck = (nameVal || skuVal).toLowerCase();
       if (lowCheck === "итого" || lowCheck === "итого:" || lowCheck === "всего" || lowCheck === "всего:") continue;
 
       var qtyVal = colMap.qty !== -1 ? parseNumberFlexible(cols[colMap.qty], defaultQty) : defaultQty;
-      var unitVal = colMap.unit !== -1 ? (cols[colMap.unit] || "шт.") : "шт.";\n      var catVal = colMap.cat !== -1 ? (cols[colMap.cat] || "Комплектующие") : "Комплектующие";
+      var unitVal = colMap.unit !== -1 ? (cols[colMap.unit] || "шт.") : "шт.";
+      var catVal = colMap.cat !== -1 ? (cols[colMap.cat] || "Комплектующие") : "Комплектующие";
       var priceVal = colMap.price !== -1 ? parseNumberFlexible(cols[colMap.price], 0) : 0;
       var minVal = colMap.min !== -1 ? parseInt(parseNumberFlexible(cols[colMap.min], 5), 10) : 5;
       var locVal = colMap.loc !== -1 ? (cols[colMap.loc] || "") : "";
@@ -1126,7 +1362,8 @@ function mapRowsSmart(rows2D, defaultQty) {
         sku: skuVal,
         name: nameVal || skuVal,
         qty: qtyVal,
-        unit: unitVal || "шт.",\n        cat: catVal || "Комплектующие",
+        unit: unitVal || "шт.",
+        cat: catVal || "Комплектующие",
         price: priceVal,
         min: isNaN(minVal) ? 5 : minVal,
         loc: locVal
@@ -1134,7 +1371,14 @@ function mapRowsSmart(rows2D, defaultQty) {
     } else {
       if (cols.length < 2) continue;
       var offset = (/^\d+$/.test(cols[0]) && cols.length >= 3) ? 1 : 0;
-      var c0 = cols[offset] || "";\n      var c1 = cols[offset + 1] || "";\n      var c2 = cols[offset + 2] || "";\n      var c3 = cols[offset + 3] || "";\n      var c4 = cols[offset + 4] || "";\n      var c5 = cols[offset + 5] || "";\n      var c6 = cols[offset + 6] || "";\n      var c7 = cols[offset + 7] || "";
+      var c0 = cols[offset] || "";
+      var c1 = cols[offset + 1] || "";
+      var c2 = cols[offset + 2] || "";
+      var c3 = cols[offset + 3] || "";
+      var c4 = cols[offset + 4] || "";
+      var c5 = cols[offset + 5] || "";
+      var c6 = cols[offset + 6] || "";
+      var c7 = cols[offset + 7] || "";
 
       if (cols.length - offset === 2 && !isNaN(parseNumberFlexible(c1, NaN))) {
         parsed.push({ sku: "", name: c0, qty: parseNumberFlexible(c1, defaultQty), unit: "шт.", cat: "Комплектующие", price: 0, min: 5, loc: "" });
@@ -1142,7 +1386,12 @@ function mapRowsSmart(rows2D, defaultQty) {
         parsed.push({
           sku: c0,
           name: c1 || c0,
-          qty: c2 !== "" ? parseNumberFlexible(c2, defaultQty) : defaultQty,\n          unit: c3 || "шт.",\n          cat: c4 || "Комплектующие",\n          price: c5 !== "" ? parseNumberFlexible(c5, 0) : 0,\n          min: c6 !== "" ? parseInt(parseNumberFlexible(c6, 5), 10) : 5,\n          loc: c7 || ""
+          qty: c2 !== "" ? parseNumberFlexible(c2, defaultQty) : defaultQty,
+          unit: c3 || "шт.",
+          cat: c4 || "Комплектующие",
+          price: c5 !== "" ? parseNumberFlexible(c5, 0) : 0,
+          min: c6 !== "" ? parseInt(parseNumberFlexible(c6, 5), 10) : 5,
+          loc: c7 || ""
         });
       }
     }
@@ -1156,7 +1405,9 @@ function splitCsvLineRespectingQuotes(line, sep) {
   var inQuotes = false;
   for (var i = 0; i < line.length; i++) {
     var ch = line[i];
-    if (ch === '"') {\n      if (inQuotes && line[i + 1] === '"') {\n        cur += '"';
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        cur += '"';
         i++;
       } else {
         inQuotes = !inQuotes;
@@ -1175,7 +1426,8 @@ function splitCsvLineRespectingQuotes(line, sep) {
 function splitTextToRows2D(text) {
   var lines = text.split(/\r?\n/).map(function(l) { return l.trim(); }).filter(Boolean);
   if (lines.length === 0) return [];
-  var sample = lines.slice(0, 5).join("\n");\n  var sep = sample.indexOf(";") !== -1 ? ";" : (sample.indexOf("\t") !== -1 ? "\t" : ",");
+  var sample = lines.slice(0, 5).join("\n");
+  var sep = sample.indexOf(";") !== -1 ? ";" : (sample.indexOf("\t") !== -1 ? "\t" : ",");
   return lines.map(function(line) {
     return splitCsvLineRespectingQuotes(line, sep);
   });
@@ -1199,15 +1451,19 @@ function pushUndoSnapshot(label) {
 
 function updateUndoButtonsUI() {
   var hasUndo = undoStack.length > 0;
-  var topBtn = document.getElementById("btnUndoTop");\n  var catBtn = document.getElementById("btnCatUndo");\n  var lastLabel = hasUndo ? ("Отменить: " + undoStack[undoStack.length - 1].label) : "Нет действий для отмены";
+  var topBtn = document.getElementById("btnUndoTop");
+  var catBtn = document.getElementById("btnCatUndo");
+  var lastLabel = hasUndo ? ("Отменить: " + undoStack[undoStack.length - 1].label) : "Нет действий для отмены";
   if (topBtn) {
     topBtn.disabled = !hasUndo;
-    topBtn.style.opacity = hasUndo ? "1" : "0.5";\n    topBtn.textContent = hasUndo ? ("↩️ Назад (" + undoStack.length + ")") : "↩️ Назад";
+    topBtn.style.opacity = hasUndo ? "1" : "0.5";
+    topBtn.textContent = hasUndo ? ("↩️ Назад (" + undoStack.length + ")") : "↩️ Назад";
     topBtn.title = lastLabel;
   }
   if (catBtn) {
     catBtn.disabled = !hasUndo;
-    catBtn.style.opacity = hasUndo ? "1" : "0.55";\n    catBtn.textContent = hasUndo ? ("↩️ Назад (" + undoStack.length + ")") : "↩️ Назад";
+    catBtn.style.opacity = hasUndo ? "1" : "0.55";
+    catBtn.textContent = hasUndo ? ("↩️ Назад (" + undoStack.length + ")") : "↩️ Назад";
     catBtn.title = lastLabel;
   }
 }
@@ -1219,14 +1475,17 @@ function performGlobalUndo() {
     state = normalizeState(JSON.parse(entry.snapshot));
     saveState();
     renderStock();
-    if (activeTab === "log") renderLogs();\n    if (activeTab === "ship") renderShips();\n    if (activeTab === "partners") renderPartners();
+    if (activeTab === "log") renderLogs();
+    if (activeTab === "ship") renderShips();
+    if (activeTab === "partners") renderPartners();
     updateUndoButtonsUI();
   } catch (e) {
     alert("Не удалось выполнить откат действия");
   }
 }
 
-document.getElementById("btnUndoTop").addEventListener("click", performGlobalUndo);\ndocument.getElementById("btnCatUndo").addEventListener("click", performGlobalUndo);
+document.getElementById("btnUndoTop").addEventListener("click", performGlobalUndo);
+document.getElementById("btnCatUndo").addEventListener("click", performGlobalUndo);
 
 // --- BUILT-IN OFFLINE XLSX (OOXML ZIP+XML) READER ---
 // Allows reading .xlsx files 100% offline without external CDN!
@@ -1234,7 +1493,8 @@ function readU16LE(u8, off) { return u8[off] | (u8[off + 1] << 8); }
 function readU32LE(u8, off) { return (u8[off] | (u8[off + 1] << 8) | (u8[off + 2] << 16) | (u8[off + 3] << 24)) >>> 0; }
 
 function inflateRawAsync(compressedU8) {
-  if (typeof DecompressionStream !== "undefined") {\n    var ds = new DecompressionStream("deflate-raw");
+  if (typeof DecompressionStream !== "undefined") {
+    var ds = new DecompressionStream("deflate-raw");
     var writer = ds.writable.getWriter();
     writer.write(compressedU8);
     writer.close();
@@ -1307,9 +1567,13 @@ function parseXlsxOfflineAsync(arrayBuffer) {
   return unzipEntriesAsync(arrayBuffer).then(function(files) {
     var parser = new DOMParser();
     var sharedStrings = [];
-    if (files["xl/sharedStrings.xml"]) {\n      var ssDoc = parser.parseFromString(files["xl/sharedStrings.xml"], "application/xml");\n      var siNodes = ssDoc.getElementsByTagName("si");
+    if (files["xl/sharedStrings.xml"]) {
+      var ssDoc = parser.parseFromString(files["xl/sharedStrings.xml"], "application/xml");
+      var siNodes = ssDoc.getElementsByTagName("si");
       for (var i = 0; i < siNodes.length; i++) {
-        var tNodes = siNodes[i].getElementsByTagName("t");\n        var txt = "";\n        for (var j = 0; j < tNodes.length; j++) txt += tNodes[j].textContent || "";
+        var tNodes = siNodes[i].getElementsByTagName("t");
+        var txt = "";
+        for (var j = 0; j < tNodes.length; j++) txt += tNodes[j].textContent || "";
         sharedStrings.push(txt);
       }
     }
@@ -1322,7 +1586,8 @@ function parseXlsxOfflineAsync(arrayBuffer) {
     }
     if (!sheetPath) throw new Error("В книге Excel не найдено ни одного листа");
 
-    var sheetDoc = parser.parseFromString(files[sheetPath], "application/xml");\n    var rowNodes = sheetDoc.getElementsByTagName("row");
+    var sheetDoc = parser.parseFromString(files[sheetPath], "application/xml");
+    var rowNodes = sheetDoc.getElementsByTagName("row");
     var rows2D = [];
 
     for (var r = 0; r < rowNodes.length; r++) {
@@ -1330,15 +1595,20 @@ function parseXlsxOfflineAsync(arrayBuffer) {
       var rowArr = [];
       for (var c = 0; c < cNodes.length; c++) {
         var cell = cNodes[c];
-        var ref = cell.getAttribute("r") || "";\n        var letters = ref.replace(/[0-9]/g, "");
+        var ref = cell.getAttribute("r") || "";
+        var letters = ref.replace(/[0-9]/g, "");
         var colIdx = letters ? colLettersToIndex(letters) : rowArr.length;
-        var cellType = cell.getAttribute("t") || "";\n        var val = "";
+        var cellType = cell.getAttribute("t") || "";
+        var val = "";
 
-        if (cellType === "inlineStr") {\n          var isT = cell.getElementsByTagName("t");\n          for (var k = 0; k < isT.length; k++) val += isT[k].textContent || "";
+        if (cellType === "inlineStr") {
+          var isT = cell.getElementsByTagName("t");
+          for (var k = 0; k < isT.length; k++) val += isT[k].textContent || "";
         } else {
           var vNode = cell.getElementsByTagName("v")[0];
           if (vNode) {
-            var rawV = vNode.textContent || "";\n            if (cellType === "s") {
+            var rawV = vNode.textContent || "";
+            if (cellType === "s") {
               var ssIdx = parseInt(rawV, 10);
               val = (!isNaN(ssIdx) && sharedStrings[ssIdx] !== undefined) ? sharedStrings[ssIdx] : rawV;
             } else {
@@ -1398,10 +1668,13 @@ function parseDelimitedText(text) {
 }
 
 function loadSheetJsAndRun(callback, onFail) {
-  if (typeof XLSX !== "undefined") return callback();\n  var s = document.createElement("script");\n  s.src = "https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js";
+  if (typeof XLSX !== "undefined") return callback();
+  var s = document.createElement("script");
+  s.src = "https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js";
   s.onload = function() { callback(); };
   s.onerror = function() {
-    if (typeof onFail === "function") onFail();\n    alert("Нет доступа к серверу Excel-библиотеки (офлайн-режим). Сохраните файл в Excel как CSV (разделители — запятые) и загрузите его — CSV работает полностью без интернета.");
+    if (typeof onFail === "function") onFail();
+    alert("Нет доступа к серверу Excel-библиотеки (офлайн-режим). Сохраните файл в Excel как CSV (разделители — запятые) и загрузите его — CSV работает полностью без интернета.");
   };
   document.head.appendChild(s);
 }
@@ -1418,7 +1691,8 @@ document.getElementById("inpBomFile").addEventListener("change", function(e) {
       processParsedBomRows(mapped, fileName);
       e.target.value = "";
     }, function(err) {
-      alert("Ошибка при чтении Excel-файла: " + err.message);\n      e.target.value = "";
+      alert("Ошибка при чтении Excel-файла: " + err.message);
+      e.target.value = "";
     });
   } else if (ext === "json") {
     var readerJson = new FileReader();
@@ -1446,7 +1720,10 @@ document.getElementById("inpBomFile").addEventListener("change", function(e) {
 
 // --- BULK STOCK IMPORT ---
 var CAT_PRIORITY = {
-  "Готовые изделия": 1,\n  "Комплекты": 2,\n  "Комплектующие": 3,\n  "Расходники": 4
+  "Готовые изделия": 1,
+  "Комплекты": 2,
+  "Комплектующие": 3,
+  "Расходники": 4
 };
 
 function processParsedStockRows(rowsArray, fileName, forcedCat) {
@@ -1463,17 +1740,25 @@ function processParsedStockRows(rowsArray, fileName, forcedCat) {
   var now = new Date().toLocaleString("ru-RU", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" });
 
   rowsArray.forEach(function(entry) {
-    var rawSku = String(entry.sku || "").trim();\n    var rawName = String(entry.name || "").trim();
+    var rawSku = String(entry.sku || "").trim();
+    var rawName = String(entry.name || "").trim();
     var qty = parseInt(entry.qty, 10);
     if (isNaN(qty) || qty < 0) qty = 0;
-    var unit = String(entry.unit || "шт.").trim() || "шт.";\n    var cat = forcedCat ? forcedCat : (String(entry.cat || "Комплектующие").trim() || "Комплектующие");\n    var price = parseFloat(String(entry.price || "0").replace(",", ".").replace(/\s+/g, "")) || 0;\n    var minQty = (entry.min !== undefined && entry.min !== "" && !isNaN(parseInt(entry.min, 10))) ? parseInt(entry.min, 10) : 5;\n    var loc = String(entry.loc || "").trim();
+    var unit = String(entry.unit || "шт.").trim() || "шт.";
+    var cat = forcedCat ? forcedCat : (String(entry.cat || "Комплектующие").trim() || "Комплектующие");
+    var price = parseFloat(String(entry.price || "0").replace(",", ".").replace(/\s+/g, "")) || 0;
+    var minQty = (entry.min !== undefined && entry.min !== "" && !isNaN(parseInt(entry.min, 10))) ? parseInt(entry.min, 10) : 5;
+    var loc = String(entry.loc || "").trim();
 
     if (!rawSku && !rawName) return;
 
     var validCats = ["Комплектующие", "Расходники", "Готовые изделия", "Комплекты"];
     if (validCats.indexOf(cat) === -1) {
       var catLow = cat.toLowerCase();
-      if (catLow.indexOf("расход") !== -1) cat = "Расходники";\n      else if (catLow.indexOf("готов") !== -1 || catLow.indexOf("издел") !== -1) cat = "Готовые изделия";\n      else if (catLow.indexOf("компл") !== -1 && catLow.indexOf("комплект") === 0 && catLow.length <= 10) cat = "Комплекты";\n      else cat = "Комплектующие";
+      if (catLow.indexOf("расход") !== -1) cat = "Расходники";
+      else if (catLow.indexOf("готов") !== -1 || catLow.indexOf("издел") !== -1) cat = "Готовые изделия";
+      else if (catLow.indexOf("компл") !== -1 && catLow.indexOf("комплект") === 0 && catLow.length <= 10) cat = "Комплекты";
+      else cat = "Комплектующие";
     }
 
     var incomingPrio = CAT_PRIORITY[cat] || 3;
@@ -1489,7 +1774,9 @@ function processParsedStockRows(rowsArray, fileName, forcedCat) {
 
     if (existing) {
       var existingPrio = CAT_PRIORITY[existing.cat] || 3;
-      // Priority rule: "Готовые изделия" (1) > "Комплекты" (2) > "Комплектующие" (3) > "Расходники" (4).\n      // If item already exists in a higher-priority category (e.g. "Готовые изделия") and accidentally appears\n      // in "Комплектующие" or "Расходники", DO NOT double-count it in total quantity!
+      // Priority rule: "Готовые изделия" (1) > "Комплекты" (2) > "Комплектующие" (3) > "Расходники" (4).
+      // If item already exists in a higher-priority category (e.g. "Готовые изделия") and accidentally appears
+      // in "Комплектующие" or "Расходники", DO NOT double-count it in total quantity!
       if (existingPrio < incomingPrio) {
         skippedPriorityCount++;
         return;
@@ -1509,7 +1796,8 @@ function processParsedStockRows(rowsArray, fileName, forcedCat) {
           existing.qty += qty;
           totalAddedQty += qty;
           wh.logs.push({
-            date: now, type: "Приход", sku: existing.sku, name: existing.name, qty: qty,\n            note: "Импорт из файла: " + fileName
+            date: now, type: "Приход", sku: existing.sku, name: existing.name, qty: qty,
+            note: "Импорт из файла: " + fileName
           });
         }
       }
@@ -1539,7 +1827,8 @@ function processParsedStockRows(rowsArray, fileName, forcedCat) {
       if (qty > 0) {
         totalAddedQty += qty;
         wh.logs.push({
-          date: now, type: "Приход", sku: newItem.sku, name: newItem.name, qty: qty,\n          note: "Новый товар из файла: " + fileName
+          date: now, type: "Приход", sku: newItem.sku, name: newItem.name, qty: qty,
+          note: "Новый товар из файла: " + fileName
         });
       }
     }
@@ -1550,7 +1839,10 @@ function processParsedStockRows(rowsArray, fileName, forcedCat) {
     renderStock();
     closeModal("backupModal");
     var summaryMsg =
-      "Загрузка на склад «" + wh.name + "» из «" + fileName + "» завершена!\n" +\n      "• Добавлено новых позиций: " + addedCount + "\n" +\n      "• Обновлено существующих позиций: " + updatedCount + "\n" +\n      "• Оприходовано единиц на склад: " + totalAddedQty;
+      "Загрузка на склад «" + wh.name + "» из «" + fileName + "» завершена!\n" +
+      "• Добавлено новых позиций: " + addedCount + "\n" +
+      "• Обновлено существующих позиций: " + updatedCount + "\n" +
+      "• Оприходовано единиц на склад: " + totalAddedQty;
     if (skippedPriorityCount > 0) {
       summaryMsg += "\n• Пропущено дублей (приоритет «Готовые изделия» / старшей категории): " + skippedPriorityCount;
     }
@@ -1577,7 +1869,8 @@ function handleStockFileUpload(e, forcedCat) {
     fr.onload = function(ev) {
       parseXlsxSheetsOfflineAsync(ev.target.result).then(function(sheets) {
         if (!sheets || !sheets.length) {
-          alert("В файле не найдено листов с данными");\n          e.target.value = "";
+          alert("В файле не найдено листов с данными");
+          e.target.value = "";
           return;
         }
         openImportPreviewModal({
@@ -1594,7 +1887,8 @@ function handleStockFileUpload(e, forcedCat) {
           processParsedStockRows(mapped, fileName, forcedCat);
           e.target.value = "";
         }, function(err) {
-          alert("Ошибка при чтении Excel-файла: " + err.message);\n          e.target.value = "";
+          alert("Ошибка при чтении Excel-файла: " + err.message);
+          e.target.value = "";
         });
       });
     };
@@ -1610,7 +1904,8 @@ function handleStockFileUpload(e, forcedCat) {
       });
       e.target.value = "";
     }, function(err) {
-      alert("Ошибка при чтении Excel-файла: " + err.message);\n      e.target.value = "";
+      alert("Ошибка при чтении Excel-файла: " + err.message);
+      e.target.value = "";
     });
   } else {
     var readerTxt = new FileReader();
@@ -1623,7 +1918,8 @@ function handleStockFileUpload(e, forcedCat) {
   }
 }
 
-document.getElementById("inpStockFile").addEventListener("change", handleStockFileUpload);\ndocument.getElementById("inpStockFileTop").addEventListener("change", function(e) {
+document.getElementById("inpStockFile").addEventListener("change", handleStockFileUpload);
+document.getElementById("inpStockFileTop").addEventListener("change", function(e) {
   var forced = UPLOADABLE_CATS.indexOf(currentCat) !== -1 ? currentCat : null;
   handleStockFileUpload(e, forced);
 });
@@ -1632,13 +1928,19 @@ function openOpModal(sku, type) {
   var wh = getActiveWh();
   var item = wh.items.find(function(i) { return i.sku === sku; });
   if (!item) return;
-  document.getElementById("opSku").value = sku;\n  document.getElementById("opType").value = type;\n  document.getElementById("opModalTitle").textContent = type === "Приход" ? "➕ Оформить приход" : "➖ Оформить расход";\n  document.getElementById("opItemName").value = item.sku + " — " + item.name + " (ост: " + item.qty + ")";\n  document.getElementById("opQty").value = 1;\n  document.getElementById("opNote").value = "";
+  document.getElementById("opSku").value = sku;
+  document.getElementById("opType").value = type;
+  document.getElementById("opModalTitle").textContent = type === "Приход" ? "➕ Оформить приход" : "➖ Оформить расход";
+  document.getElementById("opItemName").value = item.sku + " — " + item.name + " (ост: " + item.qty + ")";
+  document.getElementById("opQty").value = 1;
+  document.getElementById("opNote").value = "";
 
   var sel = document.getElementById("opPartnerSelect");
   var filteredPartners = state.partners.filter(function(p) {
     return type === "Приход" ? (p.type === "Поставщик" || p.type === "Подрядчик") : (p.type === "Подрядчик" || p.type === "Заказчик");
   });
-  sel.innerHTML = '<option value="">— Без контрагента (внутреннее) —</option>' +\n    filteredPartners.map(function(p) { return '<option value="' + p.name + '">' + p.type + ': ' + p.name + '</option>'; }).join("");
+  sel.innerHTML = '<option value="">— Без контрагента (внутреннее) —</option>' +
+    filteredPartners.map(function(p) { return '<option value="' + p.name + '">' + p.type + ': ' + p.name + '</option>'; }).join("");
 
   document.getElementById("opModal").classList.add("open");
 }
@@ -1648,17 +1950,36 @@ function openItemModal(editSku) {
   updateBomUndoBtnUI();
   document.getElementById("manualBomBox").classList.add("hidden");
   var wh = getActiveWh();
-  var container = document.getElementById("bomRowsContainer");\n  container.innerHTML = "";
+  var container = document.getElementById("bomRowsContainer");
+  container.innerHTML = "";
   if (editSku) {
     var item = wh.items.find(function(i) { return i.sku === editSku; });
     if (!item) return;
-    document.getElementById("itemModalTitle").textContent = "✏️ Редактировать позицию";\n    document.getElementById("editOriginalSku").value = item.sku;\n    document.getElementById("newSku").value = item.sku;\n    document.getElementById("newName").value = item.name;\n    document.getElementById("newCat").value = item.cat;\n    document.getElementById("newQty").value = item.qty;\n    document.getElementById("newMin").value = item.min;\n    document.getElementById("newUnit").value = item.unit;\n    document.getElementById("newPrice").value = item.price;\n    document.getElementById("newLoc").value = item.loc || "";
+    document.getElementById("itemModalTitle").textContent = "✏️ Редактировать позицию";
+    document.getElementById("editOriginalSku").value = item.sku;
+    document.getElementById("newSku").value = item.sku;
+    document.getElementById("newName").value = item.name;
+    document.getElementById("newCat").value = item.cat;
+    document.getElementById("newQty").value = item.qty;
+    document.getElementById("newMin").value = item.min;
+    document.getElementById("newUnit").value = item.unit;
+    document.getElementById("newPrice").value = item.price;
+    document.getElementById("newLoc").value = item.loc || "";
     updateBomVisibility();
     if (item.bom && item.bom.length > 0) {
       item.bom.forEach(function(b) { addBomRowUI(b.sku, b.qty); });
     }
   } else {
-    document.getElementById("itemModalTitle").textContent = "Новая позиция (" + wh.name + ")";\n    document.getElementById("editOriginalSku").value = "";\n    document.getElementById("newSku").value = "PRD-00" + (wh.items.length + 1);\n    document.getElementById("newName").value = "";\n    document.getElementById("newCat").value = "Готовые изделия";\n    document.getElementById("newQty").value = 0;\n    document.getElementById("newMin").value = 5;\n    document.getElementById("newUnit").value = "шт.";\n    document.getElementById("newPrice").value = 0;\n    document.getElementById("newLoc").value = "";
+    document.getElementById("itemModalTitle").textContent = "Новая позиция (" + wh.name + ")";
+    document.getElementById("editOriginalSku").value = "";
+    document.getElementById("newSku").value = "PRD-00" + (wh.items.length + 1);
+    document.getElementById("newName").value = "";
+    document.getElementById("newCat").value = "Готовые изделия";
+    document.getElementById("newQty").value = 0;
+    document.getElementById("newMin").value = 5;
+    document.getElementById("newUnit").value = "шт.";
+    document.getElementById("newPrice").value = 0;
+    document.getElementById("newLoc").value = "";
     updateBomVisibility();
   }
   document.getElementById("itemModal").classList.add("open");
@@ -1668,9 +1989,14 @@ function openBuildModal(sku) {
   var wh = getActiveWh();
   var item = wh.items.find(function(i) { return i.sku === sku; });
   if (!item || !item.bom || item.bom.length === 0) return;
-  document.getElementById("buildSku").value = sku;\n  document.getElementById("buildItemName").value = item.sku + " — " + item.name;\n  document.getElementById("buildQty").value = 1;
+  document.getElementById("buildSku").value = sku;
+  document.getElementById("buildItemName").value = item.sku + " — " + item.name;
+  document.getElementById("buildQty").value = 1;
 
-  var contractors = state.partners.filter(function(p) { return p.type === "Подрядчик"; });\n  document.getElementById("buildContractorSelect").innerHTML =\n    '<option value="Собственная сборка">Собственная сборка</option>' +\n    contractors.map(function(c) { return '<option value="' + c.name + '">Подрядчик: ' + c.name + '</option>'; }).join("");
+  var contractors = state.partners.filter(function(p) { return p.type === "Подрядчик"; });
+  document.getElementById("buildContractorSelect").innerHTML =
+    '<option value="Собственная сборка">Собственная сборка</option>' +
+    contractors.map(function(c) { return '<option value="' + c.name + '">Подрядчик: ' + c.name + '</option>'; }).join("");
 
   updateBuildSummary();
   document.getElementById("buildModal").classList.add("open");
@@ -1678,7 +2004,8 @@ function openBuildModal(sku) {
 
 function updateBuildSummary() {
   var wh = getActiveWh();
-  var sku = document.getElementById("buildSku").value;\n  var qty = parseInt(document.getElementById("buildQty").value, 10) || 1;
+  var sku = document.getElementById("buildSku").value;
+  var qty = parseInt(document.getElementById("buildQty").value, 10) || 1;
   var item = wh.items.find(function(i) { return i.sku === sku; });
   var box = document.getElementById("buildSummaryList");
   if (!item) return;
@@ -1691,13 +2018,27 @@ function updateBuildSummary() {
     var color = ok ? '#166534' : '#dc2626';
     var fw = ok ? '400' : '700';
     var mark = ok ? '✓' : '⚠️ Не хватает!';
-    return '<div style="color:' + color + '; font-weight:' + fw + ';">• ' + (comp ? comp.name : b.sku) + ': нужно <b>' + need + '</b> (на складе: ' + have + ') ' + mark + '</div>';\n  }).join("");
+    return '<div style="color:' + color + '; font-weight:' + fw + ';">• ' + (comp ? comp.name : b.sku) + ': нужно <b>' + need + '</b> (на складе: ' + have + ') ' + mark + '</div>';
+  }).join("");
 }
 
 function updatePartnerProductsUI() {
-  var pType = document.getElementById("pType").value;\n  var grp = document.getElementById("pProductsGroup");\n  var lbl = document.getElementById("pProductsLabel");\n  var inp = document.getElementById("pProducts");\n  if (pType === "Поставщик") {\n    grp.classList.remove("hidden");\n    lbl.textContent = "Перечень поставляемой продукции";\n    inp.placeholder = "Например: Аккумуляторы Li-Ion 18650, платы BMS, светодиоды, припой...";\n  } else if (pType === "Подрядчик") {\n    grp.classList.remove("hidden");\n    lbl.textContent = "Перечень изготавливаемой продукции";\n    inp.placeholder = "Например: Сборка блоков БПА-12В, пайка модулей ИК-850, фрезеровка корпусов...";
+  var pType = document.getElementById("pType").value;
+  var grp = document.getElementById("pProductsGroup");
+  var lbl = document.getElementById("pProductsLabel");
+  var inp = document.getElementById("pProducts");
+  if (pType === "Поставщик") {
+    grp.classList.remove("hidden");
+    lbl.textContent = "Перечень поставляемой продукции";
+    inp.placeholder = "Например: Аккумуляторы Li-Ion 18650, платы BMS, светодиоды, припой...";
+  } else if (pType === "Подрядчик") {
+    grp.classList.remove("hidden");
+    lbl.textContent = "Перечень изготавливаемой продукции";
+    inp.placeholder = "Например: Сборка блоков БПА-12В, пайка модулей ИК-850, фрезеровка корпусов...";
   } else {
-    grp.classList.remove("hidden");\n    lbl.textContent = "Закупаемая продукция / Специфика заказов";\n    inp.placeholder = "Например: Комплекты «Автономный свет», мишени...";
+    grp.classList.remove("hidden");
+    lbl.textContent = "Закупаемая продукция / Специфика заказов";
+    inp.placeholder = "Например: Комплекты «Автономный свет», мишени...";
   }
 }
 
@@ -1707,9 +2048,22 @@ function openPartnerModal(editId) {
   if (editId) {
     var p = state.partners.find(function(x) { return x.id === editId; });
     if (!p) return;
-    document.getElementById("partnerModalTitle").textContent = "✏️ Редактировать контрагента";\n    document.getElementById("editPartnerId").value = p.id;\n    document.getElementById("pType").value = p.type;\n    document.getElementById("pName").value = p.name;\n    document.getElementById("pContact").value = p.contact || "";\n    document.getElementById("pProducts").value = p.products || "";\n    document.getElementById("pNote").value = p.note || "";
+    document.getElementById("partnerModalTitle").textContent = "✏️ Редактировать контрагента";
+    document.getElementById("editPartnerId").value = p.id;
+    document.getElementById("pType").value = p.type;
+    document.getElementById("pName").value = p.name;
+    document.getElementById("pContact").value = p.contact || "";
+    document.getElementById("pProducts").value = p.products || "";
+    document.getElementById("pNote").value = p.note || "";
   } else {
-    document.getElementById("partnerModalTitle").textContent = "Новый контрагент";\n    document.getElementById("editPartnerId").value = "";\n    var defaultType = (currentPartnerType !== "Все") ? currentPartnerType : "Поставщик";\n    document.getElementById("pType").value = defaultType;\n    document.getElementById("pName").value = "";\n    document.getElementById("pContact").value = "";\n    document.getElementById("pProducts").value = "";\n    document.getElementById("pNote").value = "";
+    document.getElementById("partnerModalTitle").textContent = "Новый контрагент";
+    document.getElementById("editPartnerId").value = "";
+    var defaultType = (currentPartnerType !== "Все") ? currentPartnerType : "Поставщик";
+    document.getElementById("pType").value = defaultType;
+    document.getElementById("pName").value = "";
+    document.getElementById("pContact").value = "";
+    document.getElementById("pProducts").value = "";
+    document.getElementById("pNote").value = "";
   }
   updatePartnerProductsUI();
   document.getElementById("partnerModal").classList.add("open");
@@ -1720,7 +2074,8 @@ document.getElementById("whSelect").addEventListener("change", function() {
   state.activeWhId = this.value;
   saveState();
   renderStock();
-  if (activeTab === "log") renderLogs();\n  if (activeTab === "ship") renderShips();
+  if (activeTab === "log") renderLogs();
+  if (activeTab === "ship") renderShips();
 });
 
 document.getElementById("btnManageWh").addEventListener("click", function() {
@@ -1731,7 +2086,11 @@ document.getElementById("btnManageWh").addEventListener("click", function() {
 
 document.getElementById("btnCancelWhEdit").addEventListener("click", resetWhForm);
 
-document.getElementById("btnSaveWh").addEventListener("click", function() {\n  var editId = document.getElementById("editWhId").value;\n  var name = document.getElementById("whNameInput").value.trim();\n  var desc = document.getElementById("whDescInput").value.trim();\n  if (!name) return alert("Введите название склада");
+document.getElementById("btnSaveWh").addEventListener("click", function() {
+  var editId = document.getElementById("editWhId").value;
+  var name = document.getElementById("whNameInput").value.trim();
+  var desc = document.getElementById("whDescInput").value.trim();
+  if (!name) return alert("Введите название склада");
 
   if (editId) {
     var w = state.warehouses.find(function(x) { return x.id === editId; });
@@ -1747,7 +2106,9 @@ document.getElementById("btnSaveWh").addEventListener("click", function() {\n  v
       desc: desc,
       items: [],
       logs: [],
-      ships: []
+      ships: [],
+      snapshots: [],
+      ledger: []
     });
     state.activeWhId = newId;
   }
@@ -1755,29 +2116,37 @@ document.getElementById("btnSaveWh").addEventListener("click", function() {\n  v
   resetWhForm();
   renderWarehousesModalList();
   renderStock();
-  if (activeTab === "log") renderLogs();\n  if (activeTab === "ship") renderShips();
+  if (activeTab === "log") renderLogs();
+  if (activeTab === "ship") renderShips();
 });
 
-document.getElementById("whListContainer").addEventListener("click", function(e) {\n  var selDiv = e.target.closest("[data-select-wh]");
+document.getElementById("whListContainer").addEventListener("click", function(e) {
+  var selDiv = e.target.closest("[data-select-wh]");
   if (selDiv) {
     state.activeWhId = selDiv.getAttribute("data-select-wh");
     saveState();
     renderWarehousesModalList();
     renderStock();
-    if (activeTab === "log") renderLogs();\n    if (activeTab === "ship") renderShips();
+    if (activeTab === "log") renderLogs();
+    if (activeTab === "ship") renderShips();
     return;
   }
   var editBtn = e.target.closest("[data-edit-wh]");
   if (editBtn) {
     var w = state.warehouses.find(function(x) { return x.id === editBtn.getAttribute("data-edit-wh"); });
     if (w) {
-      document.getElementById("whFormTitle").textContent = "✏️ Редактировать склад";\n      document.getElementById("editWhId").value = w.id;\n      document.getElementById("whNameInput").value = w.name;\n      document.getElementById("whDescInput").value = w.desc || "";\n      document.getElementById("btnCancelWhEdit").classList.remove("hidden");
+      document.getElementById("whFormTitle").textContent = "✏️ Редактировать склад";
+      document.getElementById("editWhId").value = w.id;
+      document.getElementById("whNameInput").value = w.name;
+      document.getElementById("whDescInput").value = w.desc || "";
+      document.getElementById("btnCancelWhEdit").classList.remove("hidden");
     }
     return;
   }
   var delBtn = e.target.closest("[data-del-wh]");
   if (delBtn) {
-    if (state.warehouses.length <= 1) return alert("Нельзя удалить единственный склад.");\n    var delId = delBtn.getAttribute("data-del-wh");
+    if (state.warehouses.length <= 1) return alert("Нельзя удалить единственный склад.");
+    var delId = delBtn.getAttribute("data-del-wh");
     var wDel = state.warehouses.find(function(x) { return x.id === delId; });
     if (wDel && confirm("Удалить склад «" + wDel.name + "» вместе со всеми его остатками (" + wDel.items.length + " поз.)?")) {
       state.warehouses = state.warehouses.filter(function(x) { return x.id !== delId; });
@@ -1786,30 +2155,55 @@ document.getElementById("whListContainer").addEventListener("click", function(e)
       resetWhForm();
       renderWarehousesModalList();
       renderStock();
-      if (activeTab === "log") renderLogs();\n      if (activeTab === "ship") renderShips();
+      if (activeTab === "log") renderLogs();
+      if (activeTab === "ship") renderShips();
     }
   }
 });
 
-document.getElementById("btnClearWarehouse").addEventListener("click", clearCurrentWarehouseAction);\ndocument.getElementById("btnClearWhInsideModal").addEventListener("click", clearCurrentWarehouseAction);
+document.getElementById("btnClearWarehouse").addEventListener("click", clearCurrentWarehouseAction);
+document.getElementById("btnClearWhInsideModal").addEventListener("click", clearCurrentWarehouseAction);
 
-document.getElementById("searchInput").addEventListener("input", renderStock);\ndocument.getElementById("partnerSearch").addEventListener("input", renderPartners);\ndocument.getElementById("newCat").addEventListener("change", updateBomVisibility);\ndocument.getElementById("btnAddBomRow").addEventListener("click", function() { pushBomUndoSnapshot(); addBomRowUI(); });\ndocument.getElementById("buildQty").addEventListener("input", updateBuildSummary);
+document.getElementById("searchInput").addEventListener("input", renderStock);
+document.getElementById("partnerSearch").addEventListener("input", renderPartners);
+document.getElementById("newCat").addEventListener("change", updateBomVisibility);
+document.getElementById("btnAddBomRow").addEventListener("click", function() { pushBomUndoSnapshot(); addBomRowUI(); });
+document.getElementById("buildQty").addEventListener("input", updateBuildSummary);
 
 var UPLOADABLE_CATS = ["Комплектующие", "Расходники", "Готовые изделия", "Комплекты"];
 
 function updateCatUploadBar() {
-  var bar = document.getElementById("catUploadBar");\n  var title = document.getElementById("catUploadTitle");\n  var sub = document.getElementById("catUploadSub");\n  var btnTpl = document.getElementById("btnCatTemplate");\n  var lblUp = document.getElementById("lblCatUploadFile");\n  bar.classList.remove("hidden");
+  var bar = document.getElementById("catUploadBar");
+  var title = document.getElementById("catUploadTitle");
+  var sub = document.getElementById("catUploadSub");
+  var btnTpl = document.getElementById("btnCatTemplate");
+  var lblUp = document.getElementById("lblCatUploadFile");
+  bar.classList.remove("hidden");
   if (UPLOADABLE_CATS.indexOf(currentCat) !== -1) {
-    title.textContent = "📥 Категория «" + currentCat + "» — загрузка списка из файла";\n    sub.textContent = "Excel (.xlsx, .xls), CSV или TXT офлайн • «↩️ Назад» отменяет загрузку без удаления других позиций";\n    btnTpl.classList.remove("hidden");\n    lblUp.classList.remove("hidden");\n  } else if (currentCat === "Дефицит") {\n    title.textContent = "⚠️ Позиции с остатком ниже минимального";\n    sub.textContent = "Офлайн-режим • Кнопка «↩️ Назад» отменяет последнее действие";\n    btnTpl.classList.add("hidden");\n    lblUp.classList.add("hidden");
+    title.textContent = "📥 Категория «" + currentCat + "» — загрузка списка из файла";
+    sub.textContent = "Excel (.xlsx, .xls), CSV или TXT офлайн • «↩️ Назад» отменяет загрузку без удаления других позиций";
+    btnTpl.classList.remove("hidden");
+    lblUp.classList.remove("hidden");
+  } else if (currentCat === "Дефицит") {
+    title.textContent = "⚠️ Позиции с остатком ниже минимального";
+    sub.textContent = "Офлайн-режим • Кнопка «↩️ Назад» отменяет последнее действие";
+    btnTpl.classList.add("hidden");
+    lblUp.classList.add("hidden");
   } else {
-    title.textContent = "📦 Все позиции склада (приоритет: Готовые изделия → Комплекты → Комплектующие → Расходники)";\n    sub.textContent = "Офлайн-режим • Кнопка «↩️ Назад» отменяет последнее действие";\n    btnTpl.classList.add("hidden");\n    lblUp.classList.add("hidden");
+    title.textContent = "📦 Все позиции склада (приоритет: Готовые изделия → Комплекты → Комплектующие → Расходники)";
+    sub.textContent = "Офлайн-режим • Кнопка «↩️ Назад» отменяет последнее действие";
+    btnTpl.classList.add("hidden");
+    lblUp.classList.add("hidden");
   }
   updateUndoButtonsUI();
 }
 
-document.getElementById("catFilters").addEventListener("click", function(e) {\n  var btn = e.target.closest(".chip");
+document.getElementById("catFilters").addEventListener("click", function(e) {
+  var btn = e.target.closest(".chip");
   if (!btn) return;
-  currentCat = btn.getAttribute("data-cat");\n  document.querySelectorAll("#catFilters .chip").forEach(function(c) { c.classList.remove("active"); });\n  btn.classList.add("active");
+  currentCat = btn.getAttribute("data-cat");
+  document.querySelectorAll("#catFilters .chip").forEach(function(c) { c.classList.remove("active"); });
+  btn.classList.add("active");
   updateCatUploadBar();
   renderStock();
 });
@@ -1819,34 +2213,68 @@ document.getElementById("inpCatStockFile").addEventListener("change", function(e
   handleStockFileUpload(e, targetCat);
 });
 
-document.getElementById("btnCatTemplate").addEventListener("click", function() {\n  if (currentCat === "Расходники") {\n    var csvExp = "\uFEFF" +\n      "Артикул;Наименование;Количество;Ед. изм.;Категория;Цена;Мин. запас;Место хранения\n" +\n      "EXP-010;Флюс-гель безотмывочный RMA-223 (10мл);10;шт.;Расходники;290;5;Шкаф химии В-2\n" +\n      "EXP-011;Очиститель контактов спрей 400мл;6;шт.;Расходники;450;3;Шкаф химии В-2\n" +\n      "EXP-012;Трубка термоусадочная 6/2мм черная;50;м;Расходники;45;20;Стеллаж Г-2\n";\n    downloadFile(csvExp, "Shablon_Raskhodniki.csv", "text/csv;charset=utf-8;");\n  } else if (currentCat === "Готовые изделия") {\n    var csvProd = "\uFEFF" +\n      "Артикул;Наименование;Количество;Ед. изм.;Категория;Цена;Мин. запас;Место хранения\n" +\n      "PRD-010;Мишень электронная МЭ-1 (в сборе);5;шт.;Готовые изделия;8500;3;Зона отгрузки Д-1\n" +\n      "PRD-011;Пульт управления радиоканальный ПУ-2;8;шт.;Готовые изделия;4200;4;Зона отгрузки Д-1\n";\n    downloadFile(csvProd, "Shablon_Gotovye_Izdeliya.csv", "text/csv;charset=utf-8;");\n  } else if (currentCat === "Комплекты") {\n    var csvKit = "\uFEFF" +\n      "Артикул;Наименование;Количество;Ед. изм.;Категория;Цена;Мин. запас;Место хранения\n" +\n      "KIT-010;Комплект полигонный «Стрелок-2» (2 мишени + пульт);3;компл.;Комплекты;19500;2;Зона отгрузки Д-2\n" +\n      "KIT-011;Комплект ЗИП расширенный;4;компл.;Комплекты;3800;2;Зона отгрузки Д-2\n";\n    downloadFile(csvKit, "Shablon_Komplekty.csv", "text/csv;charset=utf-8;");
+document.getElementById("btnCatTemplate").addEventListener("click", function() {
+  if (currentCat === "Расходники") {
+    var csvExp = "\uFEFF" +
+      "Артикул;Наименование;Количество;Ед. изм.;Категория;Цена;Мин. запас;Место хранения\n" +
+      "EXP-010;Флюс-гель безотмывочный RMA-223 (10мл);10;шт.;Расходники;290;5;Шкаф химии В-2\n" +
+      "EXP-011;Очиститель контактов спрей 400мл;6;шт.;Расходники;450;3;Шкаф химии В-2\n" +
+      "EXP-012;Трубка термоусадочная 6/2мм черная;50;м;Расходники;45;20;Стеллаж Г-2\n";
+    downloadFile(csvExp, "Shablon_Raskhodniki.csv", "text/csv;charset=utf-8;");
+  } else if (currentCat === "Готовые изделия") {
+    var csvProd = "\uFEFF" +
+      "Артикул;Наименование;Количество;Ед. изм.;Категория;Цена;Мин. запас;Место хранения\n" +
+      "PRD-010;Мишень электронная МЭ-1 (в сборе);5;шт.;Готовые изделия;8500;3;Зона отгрузки Д-1\n" +
+      "PRD-011;Пульт управления радиоканальный ПУ-2;8;шт.;Готовые изделия;4200;4;Зона отгрузки Д-1\n";
+    downloadFile(csvProd, "Shablon_Gotovye_Izdeliya.csv", "text/csv;charset=utf-8;");
+  } else if (currentCat === "Комплекты") {
+    var csvKit = "\uFEFF" +
+      "Артикул;Наименование;Количество;Ед. изм.;Категория;Цена;Мин. запас;Место хранения\n" +
+      "KIT-010;Комплект полигонный «Стрелок-2» (2 мишени + пульт);3;компл.;Комплекты;19500;2;Зона отгрузки Д-2\n" +
+      "KIT-011;Комплект ЗИП расширенный;4;компл.;Комплекты;3800;2;Зона отгрузки Д-2\n";
+    downloadFile(csvKit, "Shablon_Komplekty.csv", "text/csv;charset=utf-8;");
   } else {
-    var csvComp = "\uFEFF" +\n      "Артикул;Наименование;Количество;Ед. изм.;Категория;Цена;Мин. запас;Место хранения\n" +\n      "CMP-010;Контроллер заряда TP4056 Type-C;50;шт.;Комплектующие;85;20;Кассетница Б-3\n" +\n      "CMP-011;Датчик вибрации SW-420;40;шт.;Комплектующие;70;15;Кассетница Б-4\n" +\n      "CMP-012;Разъем герметичный GX16-4 (пара);30;компл.;Комплектующие;160;10;Стеллаж А-3\n";\n    downloadFile(csvComp, "Shablon_Komplektuyushchie.csv", "text/csv;charset=utf-8;");
+    var csvComp = "\uFEFF" +
+      "Артикул;Наименование;Количество;Ед. изм.;Категория;Цена;Мин. запас;Место хранения\n" +
+      "CMP-010;Контроллер заряда TP4056 Type-C;50;шт.;Комплектующие;85;20;Кассетница Б-3\n" +
+      "CMP-011;Датчик вибрации SW-420;40;шт.;Комплектующие;70;15;Кассетница Б-4\n" +
+      "CMP-012;Разъем герметичный GX16-4 (пара);30;компл.;Комплектующие;160;10;Стеллаж А-3\n";
+    downloadFile(csvComp, "Shablon_Komplektuyushchie.csv", "text/csv;charset=utf-8;");
   }
 });
 
-document.getElementById("inpStockFileComp").addEventListener("change", function(e) {\n  handleStockFileUpload(e, "Комплектующие");
+document.getElementById("inpStockFileComp").addEventListener("change", function(e) {
+  handleStockFileUpload(e, "Комплектующие");
 });
-document.getElementById("inpStockFileExp").addEventListener("change", function(e) {\n  handleStockFileUpload(e, "Расходники");
+document.getElementById("inpStockFileExp").addEventListener("change", function(e) {
+  handleStockFileUpload(e, "Расходники");
 });
-document.getElementById("inpStockFileProd").addEventListener("change", function(e) {\n  handleStockFileUpload(e, "Готовые изделия");
+document.getElementById("inpStockFileProd").addEventListener("change", function(e) {
+  handleStockFileUpload(e, "Готовые изделия");
 });
-document.getElementById("inpStockFileKit").addEventListener("change", function(e) {\n  handleStockFileUpload(e, "Комплекты");
+document.getElementById("inpStockFileKit").addEventListener("change", function(e) {
+  handleStockFileUpload(e, "Комплекты");
 });
 
-document.getElementById("partnerFilters").addEventListener("click", function(e) {\n  var btn = e.target.closest(".chip");
+document.getElementById("partnerFilters").addEventListener("click", function(e) {
+  var btn = e.target.closest(".chip");
   if (!btn) return;
-  currentPartnerType = btn.getAttribute("data-ptype");\n  document.querySelectorAll("#partnerFilters .chip").forEach(function(c) { c.classList.remove("active"); });\n  btn.classList.add("active");
+  currentPartnerType = btn.getAttribute("data-ptype");
+  document.querySelectorAll("#partnerFilters .chip").forEach(function(c) { c.classList.remove("active"); });
+  btn.classList.add("active");
   renderPartners();
 });
 
 document.getElementById("stockList").addEventListener("click", function(e) {
   var wh = getActiveWh();
-  var opBtn = e.target.closest("[data-op]");\n  if (opBtn) return openOpModal(opBtn.getAttribute("data-sku"), opBtn.getAttribute("data-op"));
+  var opBtn = e.target.closest("[data-op]");
+  if (opBtn) return openOpModal(opBtn.getAttribute("data-sku"), opBtn.getAttribute("data-op"));
 
-  var buildBtn = e.target.closest("[data-build-sku]");\n  if (buildBtn) return openBuildModal(buildBtn.getAttribute("data-build-sku"));
+  var buildBtn = e.target.closest("[data-build-sku]");
+  if (buildBtn) return openBuildModal(buildBtn.getAttribute("data-build-sku"));
 
-  var editBtn = e.target.closest("[data-edit-sku]");\n  if (editBtn) return openItemModal(editBtn.getAttribute("data-edit-sku"));
+  var editBtn = e.target.closest("[data-edit-sku]");
+  if (editBtn) return openItemModal(editBtn.getAttribute("data-edit-sku"));
 
   var delBtn = e.target.closest("[data-del-sku]");
   if (delBtn) {
@@ -1854,7 +2282,8 @@ document.getElementById("stockList").addEventListener("click", function(e) {
     var itemIdx = wh.items.findIndex(function(i) { return String(i.sku) === String(sku); });
     if (itemIdx !== -1) {
       var item = wh.items[itemIdx];
-      if (confirm("Удалить позицию «" + item.name + "» (" + item.sku + ") со склада?")) {\n        pushUndoSnapshot("Удаление позиции: " + item.name);
+      if (confirm("Удалить позицию «" + item.name + "» (" + item.sku + ") со склада?")) {
+        pushUndoSnapshot("Удаление позиции: " + item.name);
         wh.items.splice(itemIdx, 1);
         wh.items.forEach(function(other) {
           if (Array.isArray(other.bom)) {
@@ -1881,14 +2310,16 @@ document.getElementById("shipList").addEventListener("click", function(e) {
     var unitPrice = item ? (Number(item.price) || 0) : 0;
     if (item) {
       item.qty = Math.max(0, item.qty - s.qty);
-      var now = new Date().toLocaleString("ru-RU", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" });\n      wh.logs.push({ date: now, type: "Отгрузка", sku: item.sku, name: item.name, qty: s.qty, note: s.id + " • " + s.cust });
+      var now = new Date().toLocaleString("ru-RU", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" });
+      wh.logs.push({ date: now, type: "Отгрузка", sku: item.sku, name: item.name, qty: s.qty, note: s.id + " • " + s.cust });
     }
     s.status = "Отгружено";
     s.shippedAt = isoNow;
     if (!s.snapshotId) {
       var fallbackSnap = createOperationSnapshot(wh, {
         docId: s.id,
-        type: "shipment",\n        title: "Отгрузка: " + (s.name || s.sku),
+        type: "shipment",
+        title: "Отгрузка: " + (s.name || s.sku),
         kitSku: s.sku,
         kitName: s.name,
         qty: s.qty,
@@ -1924,7 +2355,8 @@ document.getElementById("shipList").addEventListener("click", function(e) {
   }
   var delBtn = e.target.closest("[data-del-ship]");
   if (delBtn) {
-    var delIdx = parseInt(delBtn.getAttribute("data-del-ship"), 10);\n    if (confirm("Удалить этот заказ из списка отгрузок?")) {
+    var delIdx = parseInt(delBtn.getAttribute("data-del-ship"), 10);
+    if (confirm("Удалить этот заказ из списка отгрузок?")) {
       wh.ships.splice(delIdx, 1);
       saveState();
       renderShips();
@@ -1932,7 +2364,9 @@ document.getElementById("shipList").addEventListener("click", function(e) {
   }
 });
 
-document.getElementById("partnerList").addEventListener("click", function(e) {\n  var editBtn = e.target.closest("[data-edit-partner]");\n  if (editBtn) return openPartnerModal(editBtn.getAttribute("data-edit-partner"));
+document.getElementById("partnerList").addEventListener("click", function(e) {
+  var editBtn = e.target.closest("[data-edit-partner]");
+  if (editBtn) return openPartnerModal(editBtn.getAttribute("data-edit-partner"));
 
   var delBtn = e.target.closest("[data-del-partner]");
   if (delBtn) {
@@ -1946,34 +2380,61 @@ document.getElementById("partnerList").addEventListener("click", function(e) {\n
   }
 });
 
-document.querySelectorAll(".nav-btn").forEach(function(btn) {\n  btn.addEventListener("click", function() {\n    activeTab = this.getAttribute("data-tab");\n    document.querySelectorAll(".nav-btn").forEach(function(b) { b.classList.remove("active"); });\n    this.classList.add("active");\n    document.getElementById("view-stock").classList.toggle("hidden", activeTab !== "stock");\n    document.getElementById("view-log").classList.toggle("hidden", activeTab !== "log");\n    document.getElementById("view-ship").classList.toggle("hidden", activeTab !== "ship");\n    document.getElementById("view-partners").classList.toggle("hidden", activeTab !== "partners");
+document.querySelectorAll(".nav-btn").forEach(function(btn) {
+  btn.addEventListener("click", function() {
+    activeTab = this.getAttribute("data-tab");
+    document.querySelectorAll(".nav-btn").forEach(function(b) { b.classList.remove("active"); });
+    this.classList.add("active");
+    document.getElementById("view-stock").classList.toggle("hidden", activeTab !== "stock");
+    document.getElementById("view-log").classList.toggle("hidden", activeTab !== "log");
+    document.getElementById("view-ship").classList.toggle("hidden", activeTab !== "ship");
+    document.getElementById("view-partners").classList.toggle("hidden", activeTab !== "partners");
 
-    var fab = document.getElementById("fabAdd");\n    if (activeTab === "stock") {\n      fab.classList.remove("hidden");\n      fab.textContent = "+ Позиция";\n    } else if (activeTab === "partners") {\n      fab.classList.remove("hidden");\n      fab.textContent = "+ Контрагент";
+    var fab = document.getElementById("fabAdd");
+    if (activeTab === "stock") {
+      fab.classList.remove("hidden");
+      fab.textContent = "+ Позиция";
+    } else if (activeTab === "partners") {
+      fab.classList.remove("hidden");
+      fab.textContent = "+ Контрагент";
     } else {
       fab.classList.add("hidden");
     }
 
-    if (activeTab === "log") renderLogs();\n    if (activeTab === "ship") renderShips();\n    if (activeTab === "partners") renderPartners();
+    if (activeTab === "log") renderLogs();
+    if (activeTab === "ship") renderShips();
+    if (activeTab === "partners") renderPartners();
   });
 });
 
-document.querySelectorAll("[data-close]").forEach(function(btn) {\n  btn.addEventListener("click", function() {\n    closeModal(this.getAttribute("data-close"));
+document.querySelectorAll("[data-close]").forEach(function(btn) {
+  btn.addEventListener("click", function() {
+    closeModal(this.getAttribute("data-close"));
   });
 });
 
-document.getElementById("fabAdd").addEventListener("click", function() {\n  if (activeTab === "partners") openPartnerModal();
+document.getElementById("fabAdd").addEventListener("click", function() {
+  if (activeTab === "partners") openPartnerModal();
   else openItemModal();
 });
 
 document.getElementById("btnSaveOp").addEventListener("click", function() {
   var wh = getActiveWh();
-  var sku = document.getElementById("opSku").value;\n  var type = document.getElementById("opType").value;\n  var qty = parseInt(document.getElementById("opQty").value, 10);\n  var partner = document.getElementById("opPartnerSelect").value;\n  var rawNote = document.getElementById("opNote").value.trim();\n  if (!qty || qty <= 0) return alert("Введите корректное количество");
+  var sku = document.getElementById("opSku").value;
+  var type = document.getElementById("opType").value;
+  var qty = parseInt(document.getElementById("opQty").value, 10);
+  var partner = document.getElementById("opPartnerSelect").value;
+  var rawNote = document.getElementById("opNote").value.trim();
+  if (!qty || qty <= 0) return alert("Введите корректное количество");
 
   var item = wh.items.find(function(i) { return i.sku === sku; });
-  pushUndoSnapshot(type + ": " + item.name + " (" + qty + ")");\n  if (type === "Приход") item.qty += qty;
+  if (!item) return alert("Позиция не найдена на складе");
+  pushUndoSnapshot(type + ": " + item.name + " (" + qty + ")");
+  if (type === "Приход") item.qty += qty;
   else item.qty = Math.max(0, item.qty - qty);
 
-  var fullNote = [partner, rawNote].filter(Boolean).join(" • ");\n  var now = new Date().toLocaleString("ru-RU", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" });
+  var fullNote = [partner, rawNote].filter(Boolean).join(" • ");
+  var now = new Date().toLocaleString("ru-RU", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" });
   wh.logs.push({ date: now, type: type, sku: item.sku, name: item.name, qty: qty, note: fullNote });
   saveState();
   renderStock();
@@ -1982,7 +2443,10 @@ document.getElementById("btnSaveOp").addEventListener("click", function() {
 
 document.getElementById("btnConfirmBuild").addEventListener("click", function() {
   var wh = getActiveWh();
-  var sku = document.getElementById("buildSku").value;\n  var qty = parseInt(document.getElementById("buildQty").value, 10);\n  var contractor = document.getElementById("buildContractorSelect").value;\n  if (!qty || qty <= 0) return alert("Введите корректное количество");
+  var sku = document.getElementById("buildSku").value;
+  var qty = parseInt(document.getElementById("buildQty").value, 10);
+  var contractor = document.getElementById("buildContractorSelect").value;
+  if (!qty || qty <= 0) return alert("Введите корректное количество");
 
   var item = wh.items.find(function(i) { return i.sku === sku; });
   if (!item) return;
@@ -2001,7 +2465,8 @@ document.getElementById("btnConfirmBuild").addEventListener("click", function() 
     if (!confirm(msg)) return;
   }
 
-  pushUndoSnapshot("Сборка: " + item.name + " (" + qty + " шт.)");\n  var now = new Date().toLocaleString("ru-RU", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" });
+  pushUndoSnapshot("Сборка: " + item.name + " (" + qty + " шт.)");
+  var now = new Date().toLocaleString("ru-RU", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" });
 
   item.bom.forEach(function(b) {
     var comp = wh.items.find(function(i) { return i.sku === b.sku; });
@@ -2009,14 +2474,16 @@ document.getElementById("btnConfirmBuild").addEventListener("click", function() 
     if (comp) {
       comp.qty = Math.max(0, comp.qty - need);
       wh.logs.push({
-        date: now, type: "Расход (сборка)", sku: comp.sku, name: comp.name, qty: need,\n        note: "На сборку: " + item.name + " (" + qty + " шт.) • " + contractor
+        date: now, type: "Расход (сборка)", sku: comp.sku, name: comp.name, qty: need,
+        note: "На сборку: " + item.name + " (" + qty + " шт.) • " + contractor
       });
     }
   });
 
   item.qty += qty;
   wh.logs.push({
-    date: now, type: "Сборка (+)", sku: item.sku, name: item.name, qty: qty,\n    note: "Выпуск из сборки • " + contractor
+    date: now, type: "Сборка (+)", sku: item.sku, name: item.name, qty: qty,
+    note: "Выпуск из сборки • " + contractor
   });
 
   var docIdBuild = "ASM-" + Date.now();
@@ -2029,7 +2496,8 @@ document.getElementById("btnConfirmBuild").addEventListener("click", function() 
   });
   var snapBuild = createOperationSnapshot(wh, {
     docId: docIdBuild,
-    type: "assembly",\n    title: "Сборка комплекта: " + item.name,
+    type: "assembly",
+    title: "Сборка комплекта: " + item.name,
     kitSku: item.sku,
     kitName: item.name,
     qty: qty,
@@ -2056,11 +2524,17 @@ document.getElementById("btnConfirmBuild").addEventListener("click", function() 
 
 document.getElementById("btnSaveItem").addEventListener("click", function() {
   var wh = getActiveWh();
-  var origSku = document.getElementById("editOriginalSku").value;\n  var sku = document.getElementById("newSku").value.trim();\n  var name = document.getElementById("newName").value.trim();\n  if (!sku || !name) return alert("Укажите артикул и наименование");
+  var origSku = document.getElementById("editOriginalSku").value;
+  var sku = document.getElementById("newSku").value.trim();
+  var name = document.getElementById("newName").value.trim();
+  if (!sku || !name) return alert("Укажите артикул и наименование");
 
   var cat = document.getElementById("newCat").value;
   var bom = [];
-  if (cat === "Готовые изделия" || cat === "Комплекты") {\n    document.querySelectorAll("#bomRowsContainer .bom-row").forEach(function(r) {\n      var bSku = r.querySelector(".bom-sku-sel").value;\n      var bQty = parseInt(r.querySelector(".bom-qty-inp").value, 10) || 1;
+  if (cat === "Готовые изделия" || cat === "Комплекты") {
+    document.querySelectorAll("#bomRowsContainer .bom-row").forEach(function(r) {
+      var bSku = r.querySelector(".bom-sku-sel").value;
+      var bQty = parseInt(r.querySelector(".bom-qty-inp").value, 10) || 1;
       if (bSku && bQty > 0) bom.push({ sku: bSku, qty: bQty });
     });
   }
@@ -2069,7 +2543,11 @@ document.getElementById("btnSaveItem").addEventListener("click", function() {
     sku: sku,
     name: name,
     cat: cat,
-    qty: parseInt(document.getElementById("newQty").value, 10) || 0,\n    min: parseInt(document.getElementById("newMin").value, 10) || 0,\n    unit: document.getElementById("newUnit").value.trim() || "шт.",\n    price: parseFloat(document.getElementById("newPrice").value) || 0,\n    loc: document.getElementById("newLoc").value.trim(),
+    qty: parseInt(document.getElementById("newQty").value, 10) || 0,
+    min: parseInt(document.getElementById("newMin").value, 10) || 0,
+    unit: document.getElementById("newUnit").value.trim() || "шт.",
+    price: parseFloat(document.getElementById("newPrice").value) || 0,
+    loc: document.getElementById("newLoc").value.trim(),
     bom: bom
   };
 
@@ -2087,7 +2565,14 @@ document.getElementById("btnSaveItem").addEventListener("click", function() {
   closeModal("itemModal");
 });
 
-document.getElementById("btnSavePartner").addEventListener("click", function() {\n  var editId = document.getElementById("editPartnerId").value;\n  var type = document.getElementById("pType").value;\n  var name = document.getElementById("pName").value.trim();\n  var contact = document.getElementById("pContact").value.trim();\n  var products = document.getElementById("pProducts").value.trim();\n  var note = document.getElementById("pNote").value.trim();\n  if (!name) return alert("Укажите наименование контрагента");
+document.getElementById("btnSavePartner").addEventListener("click", function() {
+  var editId = document.getElementById("editPartnerId").value;
+  var type = document.getElementById("pType").value;
+  var name = document.getElementById("pName").value.trim();
+  var contact = document.getElementById("pContact").value.trim();
+  var products = document.getElementById("pProducts").value.trim();
+  var note = document.getElementById("pNote").value.trim();
+  if (!name) return alert("Укажите наименование контрагента");
 
   if (editId) {
     var idx = state.partners.findIndex(function(p) { return p.id === editId; });
@@ -2102,21 +2587,30 @@ document.getElementById("btnSavePartner").addEventListener("click", function() {
 
 document.getElementById("btnOpenShip").addEventListener("click", function() {
   var wh = getActiveWh();
-  var custSel = document.getElementById("shipCustSelect");\n  var customers = state.partners.filter(function(p) { return p.type === "Заказчик"; });
+  var custSel = document.getElementById("shipCustSelect");
+  var customers = state.partners.filter(function(p) { return p.type === "Заказчик"; });
   custSel.innerHTML = customers.length > 0
-    ? customers.map(function(c) { return '<option value="' + c.name + '">' + c.name + '</option>'; }).join("")\n    : '<option value="Частный заказчик">Частный заказчик</option>';
+    ? customers.map(function(c) { return '<option value="' + c.name + '">' + c.name + '</option>'; }).join("")
+    : '<option value="Частный заказчик">Частный заказчик</option>';
 
-  var sel = document.getElementById("shipSkuSelect");\n  sel.innerHTML = wh.items.map(function(i) { return '<option value="' + i.sku + '">' + i.sku + ' — ' + i.name + ' (' + i.qty + ' ' + i.unit + ')</option>'; }).join("");\n  document.getElementById("shipModal").classList.add("open");
+  var sel = document.getElementById("shipSkuSelect");
+  sel.innerHTML = wh.items.map(function(i) { return '<option value="' + i.sku + '">' + i.sku + ' — ' + i.name + ' (' + i.qty + ' ' + i.unit + ')</option>'; }).join("");
+  document.getElementById("shipModal").classList.add("open");
 });
 
 document.getElementById("btnSaveShip").addEventListener("click", function() {
   var wh = getActiveWh();
-  var cust = document.getElementById("shipCustSelect").value || "Частный заказчик";\n  var sku = document.getElementById("shipSkuSelect").value;\n  var qty = parseInt(document.getElementById("shipQty").value, 10) || 1;\n  var track = document.getElementById("shipTrack").value.trim();
+  var cust = document.getElementById("shipCustSelect").value || "Частный заказчик";
+  var sku = document.getElementById("shipSkuSelect").value;
+  var qty = parseInt(document.getElementById("shipQty").value, 10) || 1;
+  var track = document.getElementById("shipTrack").value.trim();
   var item = wh.items.find(function(i) { return i.sku === sku; });
+  if (!item) return alert("Выберите существующую позицию на складе");
   var ordDocId = "ORD-" + (100 + wh.ships.length + 1);
   var shipSnap = createOperationSnapshot(wh, {
     docId: ordDocId,
-    type: "shipment",\n    title: "Отгрузка: " + item.name,
+    type: "shipment",
+    title: "Отгрузка: " + item.name,
     kitSku: sku,
     kitName: item.name,
     qty: qty,
@@ -2143,17 +2637,26 @@ document.getElementById("btnSaveShip").addEventListener("click", function() {
   closeModal("shipModal");
 });
 
-document.getElementById("btnOpenBackup").addEventListener("click", function() {\n  document.getElementById("backupWhName").textContent = getActiveWh().name;\n  document.getElementById("backupModal").classList.add("open");
+document.getElementById("btnOpenBackup").addEventListener("click", function() {
+  document.getElementById("backupWhName").textContent = getActiveWh().name;
+  document.getElementById("backupModal").classList.add("open");
 });
 
-document.getElementById("btnExpStockTemplate").addEventListener("click", function() {\n  var csv = "﻿" +\n    "Артикул;Наименование;Количество;Ед. изм.;Категория;Цена;Мин. запас;Место хранения\n" +\n    "CMP-010;Контроллер заряда TP4056 Type-C;50;шт.;Комплектующие;85;20;Кассетница Б-3\n" +\n    "CMP-011;Датчик вибрации SW-420;40;шт.;Комплектующие;70;15;Кассетница Б-4\n" +\n    "EXP-010;Флюс-гель безотмывочный RMA-223 (10мл);10;шт.;Расходники;290;5;Шкаф химии В-2\n";\n  downloadFile(csv, "Shablon_Prihod_Sklad.csv", "text/csv;charset=utf-8;");
+document.getElementById("btnExpStockTemplate").addEventListener("click", function() {
+  var csv = "﻿" +
+    "Артикул;Наименование;Количество;Ед. изм.;Категория;Цена;Мин. запас;Место хранения\n" +
+    "CMP-010;Контроллер заряда TP4056 Type-C;50;шт.;Комплектующие;85;20;Кассетница Б-3\n" +
+    "CMP-011;Датчик вибрации SW-420;40;шт.;Комплектующие;70;15;Кассетница Б-4\n" +
+    "EXP-010;Флюс-гель безотмывочный RMA-223 (10мл);10;шт.;Расходники;290;5;Шкаф химии В-2\n";
+  downloadFile(csv, "Shablon_Prihod_Sklad.csv", "text/csv;charset=utf-8;");
 });
 
 document.getElementById("btnExpStock").addEventListener("click", function() {
   var wh = getActiveWh();
   var csv = "﻿" + "Склад;Артикул;Наименование;Категория;Ед. изм.;Остаток;Мин. запас;Цена;Сумма;Место хранения;Состав (BOM)\n";
   wh.items.forEach(function(i) {
-    var bomStr = (i.bom && i.bom.length) ? i.bom.map(function(b) { return b.sku + "x" + b.qty; }).join(", ") : "";\n    csv += '"' + wh.name + '";' + i.sku + ';"' + i.name + '";' + i.cat + ';' + i.unit + ';' + i.qty + ';' + i.min + ';' + i.price + ';' + (i.qty * i.price) + ';"' + (i.loc || "") + '";"' + bomStr + '"\n';
+    var bomStr = (i.bom && i.bom.length) ? i.bom.map(function(b) { return b.sku + "x" + b.qty; }).join(", ") : "";
+    csv += '"' + wh.name + '";' + i.sku + ';"' + i.name + '";' + i.cat + ';' + i.unit + ';' + i.qty + ';' + i.min + ';' + i.price + ';' + (i.qty * i.price) + ';"' + (i.loc || "") + '";"' + bomStr + '"\n';
   });
   downloadFile(csv, "Sklad_Ostatki_v10_2.csv", "text/csv;charset=utf-8;");
 });
@@ -2167,17 +2670,27 @@ document.getElementById("btnExpLog").addEventListener("click", function() {
   downloadFile(csv, "Sklad_Zhurnal_v10_2.csv", "text/csv;charset=utf-8;");
 });
 
-document.getElementById("btnExpPartners").addEventListener("click", function() {\n  var csv = "\uFEFF" + "Тип;Наименование;Контакт;Поставляемая / изготавливаемая продукция;Примечание\n";
+document.getElementById("btnExpPartners").addEventListener("click", function() {
+  var csv = "\uFEFF" + "Тип;Наименование;Контакт;Поставляемая / изготавливаемая продукция;Примечание\n";
   state.partners.forEach(function(p) {
     csv += p.type + ';"' + p.name + '";"' + (p.contact || "") + '";"' + (p.products || "") + '";"' + (p.note || "") + '"\n';
   });
   downloadFile(csv, "Sklad_Kontragenty_v10_2.csv", "text/csv;charset=utf-8;");
 });
 
-document.getElementById("btnExpKdTemplate").addEventListener("click", function() {\n  var csv = "﻿" +\n    "Артикул;Наименование;Количество;Ед. изм.;Категория;Цена\n" +\n    "CMP-001;Аккумулятор Li-Ion 18650 3.7V 3400mAh;4;шт.;Комплектующие;420\n" +\n    "CMP-003;Светодиод ИК 850нм 3W (эмиттер);6;шт.;Комплектующие;65\n" +\n    "MSH-001;Корпус мишени металлический (порошок);1;шт.;Комплектующие;1250\n" +\n    "MSH-002;Датчик удара пьезокерамический;2;шт.;Комплектующие;180\n" +\n    "EXP-003;Герметик силиконовый нейтральный;1;шт.;Расходники;350\n";\n  downloadFile(csv, "Shablon_KD_Specifikaciya.csv", "text/csv;charset=utf-8;");
+document.getElementById("btnExpKdTemplate").addEventListener("click", function() {
+  var csv = "﻿" +
+    "Артикул;Наименование;Количество;Ед. изм.;Категория;Цена\n" +
+    "CMP-001;Аккумулятор Li-Ion 18650 3.7V 3400mAh;4;шт.;Комплектующие;420\n" +
+    "CMP-003;Светодиод ИК 850нм 3W (эмиттер);6;шт.;Комплектующие;65\n" +
+    "MSH-001;Корпус мишени металлический (порошок);1;шт.;Комплектующие;1250\n" +
+    "MSH-002;Датчик удара пьезокерамический;2;шт.;Комплектующие;180\n" +
+    "EXP-003;Герметик силиконовый нейтральный;1;шт.;Расходники;350\n";
+  downloadFile(csv, "Shablon_KD_Specifikaciya.csv", "text/csv;charset=utf-8;");
 });
 
-document.getElementById("btnExpJson").addEventListener("click", function() {\n  downloadFile(JSON.stringify(state, null, 2), "SkladPro_Backup_v10_2.json", "application/json");
+document.getElementById("btnExpJson").addEventListener("click", function() {
+  downloadFile(JSON.stringify(state, null, 2), "SkladPro_Backup_v10_2.json", "application/json");
 });
 
 document.getElementById("inpImpJson").addEventListener("change", function(e) {
@@ -2190,19 +2703,29 @@ document.getElementById("inpImpJson").addEventListener("change", function(e) {
       state = normalizeState(parsed);
       saveState();
       renderStock();
-      if (activeTab === "log") renderLogs();\n      if (activeTab === "ship") renderShips();\n      if (activeTab === "partners") renderPartners();\n      closeModal("backupModal");\n      alert("База успешно загружена! Складов в базе: " + state.warehouses.length);\n    } catch (err) { alert("Ошибка чтения файла"); }
+      if (activeTab === "log") renderLogs();
+      if (activeTab === "ship") renderShips();
+      if (activeTab === "partners") renderPartners();
+      closeModal("backupModal");
+      alert("База успешно загружена! Складов в базе: " + state.warehouses.length);
+    } catch (err) { alert("Ошибка чтения файла"); }
   };
   reader.readAsText(file);
 });
 
-document.getElementById("btnReset").addEventListener("click", function() {\n  if (!confirm("Сбросить все склады и данные к исходным демо-примерам?")) return;
+document.getElementById("btnReset").addEventListener("click", function() {
+  if (!confirm("Сбросить все склады и данные к исходным демо-примерам?")) return;
   try {
-    window.localStorage.removeItem("sklad_pro_v6");\n    window.localStorage.removeItem("sklad_pro_v3");
+    window.localStorage.removeItem("sklad_pro_v6");
+    window.localStorage.removeItem("sklad_pro_v3");
   } catch(e) {}
   state = createDefaultMultiState();
   saveState();
   renderStock();
-  if (activeTab === "log") renderLogs();\n  if (activeTab === "ship") renderShips();\n  if (activeTab === "partners") renderPartners();\n  closeModal("backupModal");
+  if (activeTab === "log") renderLogs();
+  if (activeTab === "ship") renderShips();
+  if (activeTab === "partners") renderPartners();
+  closeModal("backupModal");
 });
 
 try {
@@ -2223,7 +2746,9 @@ try {
 document.getElementById("importSheetSelect").addEventListener("change", function(e) {
   renderImportPreviewSheet(parseInt(e.target.value, 10) || 0);
 });
-document.getElementById("btnCloseImportPreview").addEventListener("click", closeImportPreviewModal);\ndocument.getElementById("btnCancelImportPreview").addEventListener("click", closeImportPreviewModal);\ndocument.getElementById("btnConfirmImportPreview").addEventListener("click", function() {
+document.getElementById("btnCloseImportPreview").addEventListener("click", closeImportPreviewModal);
+document.getElementById("btnCancelImportPreview").addEventListener("click", closeImportPreviewModal);
+document.getElementById("btnConfirmImportPreview").addEventListener("click", function() {
   if (!pendingImportContext) return;
   var ctx = pendingImportContext;
   var sheet = ctx.sheets[ctx.selectedSheetIdx || 0];
@@ -2244,7 +2769,8 @@ idbLoadStateAsync(function(idbState) {
       var lsRaw = null;
       try { lsRaw = window.localStorage.getItem("sklad_pro_v6"); } catch (e) {}
       var lsState = safeParseJsonDb(lsRaw);
-      var idbTs = Date.parse(idbState.updatedAt || "") || 0;\n      var lsTs = Date.parse((lsState && lsState.updatedAt) || "") || 0;
+      var idbTs = Date.parse(idbState.updatedAt || "") || 0;
+      var lsTs = Date.parse((lsState && lsState.updatedAt) || "") || 0;
       if (!lsState || idbTs >= lsTs) {
         state = normalizeState(idbState);
         if (state && Array.isArray(state.warehouses)) {
@@ -2265,21 +2791,30 @@ idbLoadStateAsync(function(idbState) {
 });
 
 
-document.getElementById("btnCloseSnapshotModal").addEventListener("click", closeSnapshotModal);\ndocument.getElementById("btnDoneSnapshotModal").addEventListener("click", closeSnapshotModal);\ndocument.getElementById("btnPrintSnapshot").addEventListener("click", function() { window.print(); });\ndocument.getElementById("btnExportSnapshotCsv").addEventListener("click", function() {
+document.getElementById("btnCloseSnapshotModal").addEventListener("click", closeSnapshotModal);
+document.getElementById("btnDoneSnapshotModal").addEventListener("click", closeSnapshotModal);
+document.getElementById("btnPrintSnapshot").addEventListener("click", function() { window.print(); });
+document.getElementById("btnExportSnapshotCsv").addEventListener("click", function() {
   if (!activeSnapshotRecord) return;
   var rows = (activeSnapshotRecord.components || []).map(function(c) {
     return [activeSnapshotRecord.docId, c.sku, c.name, c.totalQty, c.unit, c.price, c.amount];
   });
-  downloadCsvFile("snapshot_" + activeSnapshotRecord.docId + ".csv",\n    ["Документ", "Артикул", "Наименование", "Количество", "Ед.", "Цена", "Сумма"], rows);
+  downloadCsvFile("snapshot_" + activeSnapshotRecord.docId + ".csv",
+    ["Документ", "Артикул", "Наименование", "Количество", "Ед.", "Цена", "Сумма"], rows);
 });
 
-document.getElementById("btnCloseLedgerSheet").addEventListener("click", closeLedgerSheetModal);\ndocument.getElementById("btnDoneLedgerSheet").addEventListener("click", closeLedgerSheetModal);\ndocument.getElementById("btnPrintLedgerSheet").addEventListener("click", function() { window.print(); });\ndocument.getElementById("btnExportLedgerCsv").addEventListener("click", function() {
+document.getElementById("btnCloseLedgerSheet").addEventListener("click", closeLedgerSheetModal);
+document.getElementById("btnDoneLedgerSheet").addEventListener("click", closeLedgerSheetModal);
+document.getElementById("btnPrintLedgerSheet").addEventListener("click", function() { window.print(); });
+document.getElementById("btnExportLedgerCsv").addEventListener("click", function() {
   var rows = (activeLedgerSheetRows || []).map(function(r) {
     return [r.createdAt, r.docId, r.type, r.sku, r.name, r.qty, r.amount, r.note];
   });
-  downloadCsvFile("expense_sheet_v10_3.csv",\n    ["Дата", "Документ", "Тип", "Артикул", "Наименование", "Количество", "Сумма", "Примечание"], rows);
+  downloadCsvFile("expense_sheet_v10_3.csv",
+    ["Дата", "Документ", "Тип", "Артикул", "Наименование", "Количество", "Сумма", "Примечание"], rows);
 });
-document.getElementById("btnExportLedgerJson").addEventListener("click", function() {\n  var blob = new Blob([JSON.stringify(activeLedgerSheetRows || [], null, 2)], { type: "application/json;charset=utf-8;" });
+document.getElementById("btnExportLedgerJson").addEventListener("click", function() {
+  var blob = new Blob([JSON.stringify(activeLedgerSheetRows || [], null, 2)], { type: "application/json;charset=utf-8;" });
   var url = URL.createObjectURL(blob);
   var a = document.createElement("a");
   a.href = url;
@@ -2293,9 +2828,11 @@ document.getElementById("btnExportLedgerJson").addEventListener("click", functio
 
 // === v10.4 UI Wiring: Expense Sheet, Latest Snapshot & Shipment Snapshot Viewer ===
 (function() {
-  var btnSheet = document.getElementById("btnOpenExpenseSheet");\n  if (btnSheet) btnSheet.addEventListener("click", openExpenseSheetFromWarehouse);
+  var btnSheet = document.getElementById("btnOpenExpenseSheet");
+  if (btnSheet) btnSheet.addEventListener("click", openExpenseSheetFromWarehouse);
 
-  var btnLatestSnap = document.getElementById("btnOpenLatestSnapshot");\n  if (btnLatestSnap) btnLatestSnap.addEventListener("click", function() {
+  var btnLatestSnap = document.getElementById("btnOpenLatestSnapshot");
+  if (btnLatestSnap) btnLatestSnap.addEventListener("click", function() {
     var wh = getActiveWh();
     ensureWarehouseLedger(wh);
     if (!wh.snapshots.length) {
@@ -2305,7 +2842,8 @@ document.getElementById("btnExportLedgerJson").addEventListener("click", functio
     openSnapshotModalById(wh.snapshots[0].id);
   });
 
-  document.addEventListener("click", function(e) {\n    var t = e.target && e.target.closest ? e.target.closest("[data-snap-id]") : null;
+  document.addEventListener("click", function(e) {
+    var t = e.target && e.target.closest ? e.target.closest("[data-snap-id]") : null;
     if (t) {
       var sid = t.getAttribute("data-snap-id");
       if (sid) openSnapshotModalById(sid);
@@ -2334,24 +2872,15 @@ function deduplicateLinesByCanonicalKey(lines) {
   return order.map(function(k) { return map[k]; });
 }
 
-if ("serviceWorker" in navigator) {\n  navigator.serviceWorker.addEventListener("controllerchange", function() {\n    var st = document.getElementById("storageStatus");\n    if (st) st.textContent = "Офлайн-режим • Обновление применено";
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("controllerchange", function() {
+    var st = document.getElementById("storageStatus");
+    if (st) st.textContent = "Офлайн-режим • Обновление применено";
   });
 }
 
 
-// === v10.6 Module: Debounced Search & Safe BOM/Inventory Hygiene ===
-var searchDebounceTimer = null;
-(function() {
-  var searchInp = document.getElementById("searchInput");
-  if (!searchInp) return;
-  var prevHandler = searchInp.oninput;
-  searchInp.addEventListener("input", function() {
-    if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
-    searchDebounceTimer = setTimeout(function() {
-      if (typeof renderStock === "function") renderStock();
-    }, 140);
-  });
-})();
+// === v10.6 Module: Safe BOM/Inventory Hygiene ===
 
 function sanitizeWarehouseBomDuplicates(wh) {
   if (!wh || !Array.isArray(wh.items)) return 0;
@@ -2373,7 +2902,8 @@ function rollbackWarehouseDocument(docId) {
   if (!wh || !docId) return { ok: false, reason: "Нет склада или документа" };
   ensureWarehouseLedger(wh);
   var entries = wh.ledger.filter(function(r) { return r.docId === docId && !r.reversed; });
-  if (!entries.length) return { ok: false, reason: "Проводки для отката не найдены" };\n  pushUndoSnapshot("Откат документа " + docId);
+  if (!entries.length) return { ok: false, reason: "Проводки для отката не найдены" };
+  pushUndoSnapshot("Откат документа " + docId);
   var restored = 0;
   entries.forEach(function(r) {
     var delta = -Number(r.qty || 0);
@@ -2386,7 +2916,9 @@ function rollbackWarehouseDocument(docId) {
     }
     r.reversed = true;
     appendLedgerEntry(wh, {
-      docId: "REV-" + docId,\n      snapshotId: r.snapshotId || "",\n      type: "reversal",
+      docId: "REV-" + docId,
+      snapshotId: r.snapshotId || "",
+      type: "reversal",
       sku: r.sku,
       name: r.name,
       qty: delta,
@@ -2405,15 +2937,21 @@ function rollbackWarehouseDocument(docId) {
   }
   saveState();
   renderStock();
-  if (typeof renderLogs === "function") renderLogs();\n  if (typeof renderShips === "function") renderShips();
+  if (typeof renderLogs === "function") renderLogs();
+  if (typeof renderShips === "function") renderShips();
   return { ok: true, restored: restored };
 }
 
 function showSoftSwUpdateBanner(reg) {
   if (!reg || !reg.waiting) return;
-  if (document.getElementById("swUpdateBanner")) return;\n  var bar = document.createElement("div");\n  bar.id = "swUpdateBanner";\n  bar.style.cssText = "position:fixed;bottom:76px;right:16px;z-index:9999;background:#0f172a;color:#fff;padding:10px 14px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25);display:flex;gap:10px;align-items:center;font-size:13px;";\n  bar.innerHTML = '<span>Доступно обновление СкладПро</span><button type="button" id="btnApplySwUpdate" style="background:#22c55e;color:#052e16;border:none;border-radius:6px;padding:5px 10px;font-weight:700;cursor:pointer;">Обновить</button>';
+  if (document.getElementById("swUpdateBanner")) return;
+  var bar = document.createElement("div");
+  bar.id = "swUpdateBanner";
+  bar.style.cssText = "position:fixed;bottom:76px;right:16px;z-index:9999;background:#0f172a;color:#fff;padding:10px 14px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25);display:flex;gap:10px;align-items:center;font-size:13px;";
+  bar.innerHTML = '<span>Доступно обновление СкладПро</span><button type="button" id="btnApplySwUpdate" style="background:#22c55e;color:#052e16;border:none;border-radius:6px;padding:5px 10px;font-weight:700;cursor:pointer;">Обновить</button>';
   document.body.appendChild(bar);
-  document.getElementById("btnApplySwUpdate").addEventListener("click", function() {\n    try { reg.waiting.postMessage({ type: "SKIP_WAITING" }); } catch (e) {}
+  document.getElementById("btnApplySwUpdate").addEventListener("click", function() {
+    try { reg.waiting.postMessage({ type: "SKIP_WAITING" }); } catch (e) {}
     bar.remove();
   });
 }
@@ -2424,7 +2962,8 @@ if ("serviceWorker" in navigator) {
     reg.addEventListener("updatefound", function() {
       var nw = reg.installing;
       if (!nw) return;
-      nw.addEventListener("statechange", function() {\n        if (nw.state === "installed" && navigator.serviceWorker.controller) {
+      nw.addEventListener("statechange", function() {
+        if (nw.state === "installed" && navigator.serviceWorker.controller) {
           showSoftSwUpdateBanner(reg);
         }
       });
@@ -2439,7 +2978,9 @@ if ("serviceWorker" in navigator) {
   if (!btnRb) return;
   btnRb.addEventListener("click", function() {
     var rows = activeLedgerSheetRows || [];
-    var activeRow = rows.find(function(r) { return r && r.docId && r.type !== "reversal" && !r.reversed; });\n    var defaultDocId = activeRow ? activeRow.docId : "";\n    var docId = prompt("Введите ID документа для отката (например, ASM-... или ORD-...):", defaultDocId);
+    var activeRow = rows.find(function(r) { return r && r.docId && r.type !== "reversal" && !r.reversed; });
+    var defaultDocId = activeRow ? activeRow.docId : "";
+    var docId = prompt("Введите ID документа для отката (например, ASM-... или ORD-...):", defaultDocId);
     if (!docId) return;
     var res = rollbackWarehouseDocument(docId.trim());
     if (!res || !res.ok) {
@@ -2455,7 +2996,8 @@ if ("serviceWorker" in navigator) {
 (function() {
   var logListEl = document.getElementById("logList");
   if (!logListEl) return;
-  logListEl.addEventListener("click", function(e) {\n    var btn = e.target && e.target.closest ? e.target.closest("[data-rollback-doc]") : null;
+  logListEl.addEventListener("click", function(e) {
+    var btn = e.target && e.target.closest ? e.target.closest("[data-rollback-doc]") : null;
     if (!btn) return;
     var docId = btn.getAttribute("data-rollback-doc");
     if (!docId) return;
@@ -2476,17 +3018,22 @@ if ("serviceWorker" in navigator) {
     if (!document.body) return;
     var el = document.getElementById("runtimeErrBanner");
     if (!el) {
-      el = document.createElement("div");\n      el.id = "runtimeErrBanner";\n      el.style.cssText = "position:fixed;top:10px;left:10px;right:10px;z-index:10000;background:#7f1d1d;color:#fff;padding:10px 14px;border-radius:10px;font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);";
+      el = document.createElement("div");
+      el.id = "runtimeErrBanner";
+      el.style.cssText = "position:fixed;top:10px;left:10px;right:10px;z-index:10000;background:#7f1d1d;color:#fff;padding:10px 14px;border-radius:10px;font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.35);";
       document.body.appendChild(el);
     }
-    el.innerHTML = '<span>⚠️ Ошибка скрипта: ' + escapeHtml(String(msg || "неизвестная ошибка")) + '</span>' +\n      '<button type="button" id="btnCloseRuntimeErr" style="background:#fff;color:#7f1d1d;border:none;border-radius:6px;padding:4px 8px;font-weight:700;cursor:pointer;">✕</button>';\n    var btn = document.getElementById("btnCloseRuntimeErr");
+    el.innerHTML = '<span>⚠️ Ошибка скрипта: ' + escapeHtml(String(msg || "неизвестная ошибка")) + '</span>' +
+      '<button type="button" id="btnCloseRuntimeErr" style="background:#fff;color:#7f1d1d;border:none;border-radius:6px;padding:4px 8px;font-weight:700;cursor:pointer;">✕</button>';
+    var btn = document.getElementById("btnCloseRuntimeErr");
     if (btn) btn.onclick = function() { el.remove(); };
   }
 
   window.addEventListener("error", function(ev) {
     if (ev && ev.message) showRuntimeErrorBanner(ev.message);
   });
-  window.addEventListener("unhandledrejection", function(ev) {\n    var reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : "Promise rejection";
+  window.addEventListener("unhandledrejection", function(ev) {
+    var reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : "Promise rejection";
     showRuntimeErrorBanner(reason);
   });
 })();
@@ -2494,7 +3041,9 @@ if ("serviceWorker" in navigator) {
 
 // === v10.11 Diagnostic: SW Unregister & Status Notice ===
 (function() {
-  var st = document.getElementById("storageStatus");\n  if (st) st.textContent = "Диагностика v10.11 • SW отключён";\n  if ("serviceWorker" in navigator && navigator.serviceWorker.getRegistrations) {
+  var st = document.getElementById("storageStatus");
+  if (st) st.textContent = "Офлайн-режим готов • v10.12";
+  if ("serviceWorker" in navigator && navigator.serviceWorker.getRegistrations) {
     navigator.serviceWorker.getRegistrations().then(function(regs) {
       regs.forEach(function(r) { r.unregister().catch(function() {}); });
     }).catch(function() {});
