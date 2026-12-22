@@ -556,10 +556,7 @@ function normalizeState(parsed) {
   // Migrate from v3/v4/v5 flat format if warehouses array does not exist
   if (!Array.isArray(parsed.warehouses) || parsed.warehouses.length === 0) {
     var legacyItems = Array.isArray(parsed.items) ? parsed.items : JSON.parse(JSON.stringify(DEFAULT_ITEMS));
-    legacyItems.forEach(function(i) {
-      if (!Array.isArray(i.bom)) i.bom = [];
-      else i.bom = deduplicateLinesByCanonicalKey(i.bom);
-    });
+    legacyItems.forEach(function(i) { if (!i.bom) i.bom = []; });
     return {
       activeWhId: "WH-1",
       warehouses: [
@@ -1677,9 +1674,6 @@ var CAT_PRIORITY = {
 
 function processParsedStockRows(rowsArray, fileName, forcedCat) {
   var wh = getActiveWh();
-  if (Array.isArray(rowsArray) && rowsArray.length > 1) {
-    rowsArray = deduplicateLinesByCanonicalKey(rowsArray);
-  }
   pushUndoSnapshot("Загрузка из файла: " + fileName);
 
   var addedCount = 0;
@@ -2803,32 +2797,4 @@ if ("serviceWorker" in navigator) {
     var st = document.getElementById("storageStatus");
     if (st) st.textContent = "Офлайн-режим • Обновление применено";
   });
-}
-
-
-// === v10.6 Module: Debounced Search & Safe BOM/Inventory Hygiene ===
-var searchDebounceTimer = null;
-(function() {
-  var searchInp = document.getElementById("searchInput");
-  if (!searchInp) return;
-  var prevHandler = searchInp.oninput;
-  searchInp.addEventListener("input", function() {
-    if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
-    searchDebounceTimer = setTimeout(function() {
-      if (typeof renderStock === "function") renderStock();
-    }, 140);
-  });
-})();
-
-function sanitizeWarehouseBomDuplicates(wh) {
-  if (!wh || !Array.isArray(wh.items)) return 0;
-  var cleaned = 0;
-  wh.items.forEach(function(item) {
-    if (Array.isArray(item.bom) && item.bom.length > 1) {
-      var before = item.bom.length;
-      item.bom = deduplicateLinesByCanonicalKey(item.bom);
-      if (item.bom.length < before) cleaned += (before - item.bom.length);
-    }
-  });
-  return cleaned;
 }
