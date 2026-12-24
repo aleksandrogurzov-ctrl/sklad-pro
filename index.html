@@ -9,7 +9,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon.svg">
-<title>СкладПро v10.2-safe — Мультисклад, КД-импорт и контрагенты</title>
+<title>СкладПро v10.3-safe — Мультисклад, КД-импорт и контрагенты</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -208,7 +208,7 @@
 <header>
   <div class="header-top">
     <div>
-      <h1>СкладПро v10.2-safe</h1>
+      <h1>СкладПро v10.3-safe</h1>
       <span class="sub" id="storageStatus">Офлайн-режим готов</span>
     </div>
     <div class="header-btns">
@@ -254,6 +254,7 @@
           <input type="file" id="inpStockFileTop" accept=".xlsx,.xls,.csv,.txt" style="display:none;">
         </label>
       </div>
+      <div style="margin:6px 0 8px;"><label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#334155;cursor:pointer;"><input type="checkbox" id="groupCellsBySize" checked> Аккумуляторы по типоразмеру (18500 и др. в общий пул при сборке)</label></div>
       <div class="tabs-filter" id="catFilters">
         <button type="button" class="chip active" data-cat="Все">Все</button>
         <button type="button" class="chip" data-cat="Комплектующие">Комплектующие</button>
@@ -823,6 +824,75 @@ function getItemNameBySku(sku) {
   return found ? found.name : sku;
 }
 
+
+// === v10.3 Helpers: BOM aggregation & form-factor battery pool ===
+function aggregateBomBySku(bom) {
+  var map = {};
+  var order = [];
+  (bom || []).forEach(function(b) {
+    if (!b || !b.sku) return;
+    var q = Number(b.qty) || 0;
+    if (!map[b.sku]) {
+      map[b.sku] = { sku: b.sku, qty: 0 };
+      order.push(b.sku);
+    }
+    map[b.sku].qty += q;
+  });
+  return order.map(function(sku) { return map[sku]; });
+}
+
+function extractFormFactorKey(name) {
+  var s = String(name || "");
+  var m = s.match(/\b(14500|16340|18350|18500|18650|20700|21700|26650|32650)\b/);
+  if (m) return "CELL_" + m[1];
+  return null;
+}
+
+function isCellMatchEnabled() {
+  var el = document.getElementById("groupCellsBySize");
+  return !!(el && el.checked);
+}
+
+function getPoolQtyForItem(wh, targetItem) {
+  if (!targetItem) return 0;
+  if (!isCellMatchEnabled()) return Number(targetItem.qty) || 0;
+  var key = extractFormFactorKey(targetItem.name);
+  if (!key) return Number(targetItem.qty) || 0;
+  var total = 0;
+  (wh.items || []).forEach(function(it) {
+    if (extractFormFactorKey(it.name) === key) total += (Number(it.qty) || 0);
+  });
+  return total;
+}
+
+function deductFromPool(wh, targetSku, needQty) {
+  var target = wh.items.find(function(i) { return i.sku === targetSku; });
+  if (!target) return;
+  if (!isCellMatchEnabled()) {
+    target.qty = Math.max(0, (Number(target.qty) || 0) - needQty);
+    return;
+  }
+  var key = extractFormFactorKey(target.name);
+  if (!key) {
+    target.qty = Math.max(0, (Number(target.qty) || 0) - needQty);
+    return;
+  }
+  var remaining = needQty;
+  var takeExact = Math.min(remaining, Math.max(0, Number(target.qty) || 0));
+  target.qty = (Number(target.qty) || 0) - takeExact;
+  remaining -= takeExact;
+  if (remaining <= 0) return;
+  (wh.items || []).forEach(function(it) {
+    if (remaining <= 0 || it.sku === targetSku) return;
+    if (extractFormFactorKey(it.name) === key) {
+      var avail = Math.max(0, Number(it.qty) || 0);
+      var take = Math.min(remaining, avail);
+      it.qty = avail - take;
+      remaining -= take;
+    }
+  });
+}
+
 function renderStock() {
   var wh = getActiveWh();
   var q = document.getElementById("searchInput").value.toLowerCase();
@@ -853,8 +923,14 @@ function renderStock() {
     var isAssemblable = item.cat === "Готовые изделия" || item.cat === "Комплекты";
     var bomHtml = "";
     if (isAssemblable && item.bom && item.bom.length > 0) {
-      var parts = item.bom.map(function(b) { return getItemNameBySku(b.sku) + " × " + b.qty; }).join("; ");
-      var labelTitle = item.cat === "Комплекты" ? "изделия" : "комплектующие";
+      var aggBom = aggregateBomBySku(item.bom);
+      var parts = aggBom.map(function(b) {
+        var nm = getItemNameBySku(b.sku);
+        var fk = extractFormFactorKey(nm);
+        var tag = (isCellMatchEnabled() && fk) ? " [пул " + fk.replace("CELL_", "") + "]" : "";
+        return nm + tag + " × " + b.qty;
+      }).join("; ");
+      var labelTitle = item.cat === "Комплекты" ? "изделия (сумма по SKU)" : "комплектующие (сумма по SKU)";
       bomHtml = '<div class="bom-preview"><b>Состав (' + labelTitle + '):</b> ' + parts + '</div>';
     }
 
@@ -2492,43 +2568,49 @@ document.getElementById("btnConfirmBuild").addEventListener("click", function() 
   var item = wh.items.find(function(i) { return i.sku === sku; });
   if (!item) return;
 
+  var aggBom = aggregateBomBySku(item.bom);
   var shortages = [];
-  item.bom.forEach(function(b) {
+  aggBom.forEach(function(b) {
     var comp = wh.items.find(function(i) { return i.sku === b.sku; });
     var need = b.qty * qty;
-    if (!comp || comp.qty < need) {
-      shortages.push((comp ? comp.name : b.sku) + " (нужно " + need + ", есть " + (comp ? comp.qty : 0) + ")");
+    var avail = comp ? getPoolQtyForItem(wh, comp) : 0;
+    if (!comp || avail < need) {
+      var suffix = isCellMatchEnabled() && comp && extractFormFactorKey(comp.name) ? " (пул)" : "";
+      shortages.push((comp ? comp.name : b.sku) + suffix + " (нужно " + need + ", есть " + avail + ")");
     }
   });
 
   if (shortages.length > 0) {
-    var msg = "На складе не хватает компонентов:\n- " + shortages.join("\n- ") + "\n\nВсё равно провести сборку (остатки спишутся в 0)?";
-    if (!confirm(msg)) return;
+    if (!confirm("Не хватает компонентов:\n" + shortages.join("\n") + "\n\nВсё равно собрать?")) return;
   }
 
-  pushUndoSnapshot("Сборка: " + item.name + " (" + qty + " шт.)");
-  var now = new Date().toLocaleString("ru-RU", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" });
-
-  item.bom.forEach(function(b) {
-    var comp = wh.items.find(function(i) { return i.sku === b.sku; });
-    var need = b.qty * qty;
-    if (comp) {
-      comp.qty = Math.max(0, comp.qty - need);
-      wh.logs.push({
-        date: now, type: "Расход (сборка)", sku: comp.sku, name: comp.name, qty: need,
-        note: "На сборку: " + item.name + " (" + qty + " шт.) • " + contractor
-      });
-    }
+  pushUndoSnapshot("Сборка: " + item.name + " × " + qty);
+  aggBom.forEach(function(b) {
+    deductFromPool(wh, b.sku, b.qty * qty);
   });
 
-  item.qty += qty;
-  wh.logs.push({
-    date: now, type: "Сборка (+)", sku: item.sku, name: item.name, qty: qty,
-    note: "Выпуск из сборки • " + contractor
+  item.qty = (Number(item.qty) || 0) + qty;
+  var totalCost = aggBom.reduce(function(sum, b) {
+    var comp = wh.items.find(function(i) { return i.sku === b.sku; });
+    return sum + (comp ? (Number(comp.price) || 0) * b.qty * qty : 0);
+  }, 0);
+  if (totalCost > 0) {
+    item.price = Math.round((totalCost / qty) * 100) / 100;
+  }
+
+  wh.logs.unshift({
+    id: "LOG-" + Date.now(),
+    ts: nowStr(),
+    type: "Сборка",
+    sku: item.sku,
+    name: item.name,
+    qty: qty,
+    partner: contractor || "Собственная сборка",
+    note: "Собрано по составу (сумма по SKU)" + (isCellMatchEnabled() ? ", пул АКБ по типоразмеру" : "")
   });
 
   saveState();
-  renderStock();
+  renderAll();
   closeModal("buildModal");
 });
 
@@ -2743,6 +2825,17 @@ renderStock();
     var reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : "Promise rejection";
     showRuntimeErrorBanner(reason);
   });
+})();
+
+
+// === v10.3: Battery form-factor toggle ===
+(function() {
+  var cellToggle = document.getElementById("groupCellsBySize");
+  if (cellToggle) {
+    cellToggle.addEventListener("change", function() {
+      renderStock();
+    });
+  }
 })();
 
 </script>
