@@ -9,7 +9,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon.svg">
-<title>СкладПро v10.7-safe — Мультисклад, КД-импорт и контрагенты</title>
+<title>СкладПро v10.8-safe — Мультисклад, КД-импорт и контрагенты</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -208,7 +208,7 @@
 <header>
   <div class="header-top">
     <div>
-      <h1>СкладПро v10.7-safe</h1>
+      <h1>СкладПро v10.8-safe</h1>
       <span class="sub" id="storageStatus">Офлайн-режим готов</span>
     </div>
     <div class="header-btns">
@@ -832,7 +832,8 @@ var SKU_ALIASES_V104 = {
   "CMP-103": "CELL-18500",
   "CMP-106": "CELL-18500",
   "CMP-107": "CELL-18500",
-  "CMP-181": "CELL-18500"
+  "CMP-181": "CELL-18500",
+  "CMP-104": "CELL-18500"
 };
 
 function resolveSkuAlias(sku) {
@@ -861,7 +862,8 @@ var SKU_ALIASES_V105 = {
   "CMP-103": "CELL-18500",
   "CMP-106": "CELL-18500",
   "CMP-107": "CELL-18500",
-  "CMP-181": "CELL-18500"
+  "CMP-181": "CELL-18500",
+  "CMP-104": "CELL-18500"
 };
 
 function resolveSkuAliasV105(sku) {
@@ -2352,15 +2354,44 @@ function updateBuildSummary() {
   var box = document.getElementById("buildSummaryList");
   if (!item) return;
 
-  box.innerHTML = item.bom.map(function(b) {
-    var comp = wh.items.find(function(i) { return i.sku === b.sku; });
-    var need = b.qty * qty;
-    var have = comp ? comp.qty : 0;
-    var ok = have >= need;
+  var grouped = {};
+  var order = [];
+  (item.bom || []).forEach(function(b) {
+    if (!b || (!b.sku && !b.name)) return;
+    var resolvedSku = (typeof resolveBomEntryToPoolSku === "function") ? resolveBomEntryToPoolSku(wh, b) : b.sku;
+    var key = resolvedSku || b.sku;
+    if (!grouped[key]) {
+      grouped[key] = { sku: key, need: 0, rawSkus: [], rawNames: [] };
+      order.push(key);
+    }
+    grouped[key].need += (Number(b.qty) || 0) * qty;
+    if (b.sku && grouped[key].rawSkus.indexOf(b.sku) === -1) grouped[key].rawSkus.push(b.sku);
+    if (b.name && grouped[key].rawNames.indexOf(b.name) === -1) grouped[key].rawNames.push(b.name);
+  });
+
+  var poolHeader = "";
+  var p18500 = wh.items.find(function(i) { return i.sku === "CELL-18500"; });
+  var pCr123 = wh.items.find(function(i) { return i.sku === "CELL-CR123"; });
+  if (p18500 || pCr123) {
+    var parts = [];
+    if (p18500) parts.push("CELL-18500: " + (Number(p18500.qty) || 0) + " шт.");
+    if (pCr123) parts.push("CELL-CR123: " + (Number(pCr123.qty) || 0) + " шт.");
+    poolHeader = '<div style="margin-bottom:6px;padding:4px 8px;background:#f1f5f9;border-radius:6px;color:#0f172a;font-size:12px;"><b>Общие пулы:</b> ' + parts.join(" · ") + '</div>';
+  }
+
+  box.innerHTML = poolHeader + order.map(function(key) {
+    var g = grouped[key];
+    var comp = (typeof getPoolTargetItem === "function") ? getPoolTargetItem(wh, key) : wh.items.find(function(i) { return i.sku === key; });
+    var need = g.need;
+    var have = comp ? (typeof getPoolQtyForItem === "function" ? getPoolQtyForItem(wh, comp) : (Number(comp.qty) || 0)) : 0;
+    var ok = comp && have >= need;
     var color = ok ? '#166534' : '#dc2626';
     var fw = ok ? '400' : '700';
     var mark = ok ? '✓' : '⚠️ Не хватает!';
-    return '<div style="color:' + color + '; font-weight:' + fw + ';">• ' + (comp ? comp.name : b.sku) + ': нужно <b>' + need + '</b> (на складе: ' + have + ') ' + mark + '</div>';
+    var isPool = (key === "CELL-18500" || key === "CELL-CR123");
+    var label = comp ? comp.name : (g.rawNames[0] || key);
+    var routeNote = isPool ? ' <span style="color:#475569;font-weight:400;">[' + key + ' ← ' + g.rawSkus.join(', ') + ']</span>' : '';
+    return '<div style="color:' + color + '; font-weight:' + fw + ';">• ' + label + routeNote + ': нужно <b>' + need + '</b> (на складе: ' + have + ') ' + mark + '</div>';
   }).join("");
 }
 
