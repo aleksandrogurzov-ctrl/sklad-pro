@@ -9,7 +9,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon.svg">
-<title>СкладПро v10.8-safe — Мультисклад, КД-импорт и контрагенты</title>
+<title>СкладПро v10.10-safe — Мультисклад, КД-импорт и контрагенты</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -208,7 +208,7 @@
 <header>
   <div class="header-top">
     <div>
-      <h1>СкладПро v10.8-safe</h1>
+      <h1>СкладПро v10.10-safe</h1>
       <span class="sub" id="storageStatus">Офлайн-режим готов</span>
     </div>
     <div class="header-btns">
@@ -393,7 +393,10 @@
       <label style="font-size:12px; font-weight:700; color:#334155; display:block; margin-bottom:6px;">
         Будет списано со склада:
       </label>
-      <div id="buildSummaryList" style="font-size:12px; line-height:1.5;"></div>
+      <div style="margin-bottom:6px;display:flex;justify-content:flex-end;">
+  <button type="button" id="btnCleanGhostBom" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer;">🧹 Очистить в комплекте</button><button type="button" id="btnCleanGhostBomAll" style="margin-left:6px;background:#fef2f2;color:#991b1b;border:1px solid #fecaca;border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer;">🧽 Очистить по всему складу</button>
+</div>
+<div id="buildSummaryList" style="font-size:12px; line-height:1.5;"></div>
     </div>
     <div class="modal-actions">
       <button type="button" class="btn-cancel" data-close="buildModal">Отмена</button>
@@ -610,8 +613,10 @@
     </div>
   </div>
 </div>
-
 <script>
+
+
+
 
 function escapeHtml(str) {
   if (str === null || str === undefined) return "";
@@ -2387,13 +2392,140 @@ function updateBuildSummary() {
     var ok = comp && have >= need;
     var color = ok ? '#166534' : '#dc2626';
     var fw = ok ? '400' : '700';
-    var mark = ok ? '✓' : '⚠️ Не хватает!';
+    var mark = !comp ? '⚠️ Нет в справочнике склада (рудимент BOM)' : (ok ? '✓' : '⚠️ Не хватает!');
     var isPool = (key === "CELL-18500" || key === "CELL-CR123");
     var label = comp ? comp.name : (g.rawNames[0] || key);
     var routeNote = isPool ? ' <span style="color:#475569;font-weight:400;">[' + key + ' ← ' + g.rawSkus.join(', ') + ']</span>' : '';
     return '<div style="color:' + color + '; font-weight:' + fw + ';">• ' + label + routeNote + ': нужно <b>' + need + '</b> (на складе: ' + have + ') ' + mark + '</div>';
   }).join("");
 }
+
+
+
+// === v10.9-all: Clean orphaned/ghost SKUs across ALL items in active warehouse ===
+(function() {
+  var btnAll = document.getElementById("btnCleanGhostBomAll");
+  if (!btnAll) return;
+  btnAll.addEventListener("click", function() {
+    var wh = getActiveWh();
+    if (!wh || !Array.isArray(wh.items)) return;
+
+    var report = [];
+    var totalRemoved = 0;
+    var plan = [];
+
+    wh.items.forEach(function(it) {
+      if (!it || !Array.isArray(it.bom) || it.bom.length === 0) return;
+      var removed = [];
+      var kept = [];
+      it.bom.forEach(function(b) {
+        if (!b || (!b.sku && !b.name)) return;
+        var resolved = (typeof resolveBomEntryToPoolSku === "function") ? resolveBomEntryToPoolSku(wh, b) : b.sku;
+        var comp = (typeof getPoolTargetItem === "function") ? getPoolTargetItem(wh, resolved) : wh.items.find(function(x) { return x.sku === resolved; });
+        if (!comp) {
+          removed.push(b.sku || b.name);
+        } else {
+          kept.push(b);
+        }
+      });
+      if (removed.length > 0) {
+        plan.push({ item: it, kept: kept, removed: removed });
+        totalRemoved += removed.length;
+        report.push((it.sku || it.name) + ": -" + removed.length + " (" + removed.join(", ") + ")");
+      }
+    });
+
+    if (totalRemoved === 0) {
+      alert("По всему складу нет отсутствующих SKU в составах BOM.");
+      return;
+    }
+
+    var preview = report.slice(0, 15).join("\n");
+    if (report.length > 15) preview += "\n...и ещё комплектов: " + (report.length - 15);
+    if (!confirm("Массовая очистка BOM по складу (" + plan.length + " комплектов, удалено строк: " + totalRemoved + "):\n\n" + preview + "\n\nПродолжить?")) {
+      return;
+    }
+
+    if (typeof pushUndoSnapshot === "function") {
+      pushUndoSnapshot("Массовая очистка рудиментов BOM (" + wh.name + ")");
+    }
+
+    plan.forEach(function(p) {
+      p.item.bom = p.kept;
+    });
+
+    wh.logs = wh.logs || [];
+    wh.logs.unshift({
+      id: "LOG-" + Date.now(),
+      ts: getNowStrV105(),
+      type: "Правка BOM (склад)",
+      sku: "BOM-ALL",
+      name: "Массовая очистка рудиментов",
+      qty: totalRemoved,
+      partner: "Система v10.9-all",
+      note: "Комплектов: " + plan.length + "; " + report.slice(0, 8).join("; ")
+    });
+
+    saveState();
+    if (typeof updateBuildSummary === "function") updateBuildSummary();
+    if (typeof renderAll === "function") renderAll();
+    alert("Готово! Почищено комплектов: " + plan.length + ", удалено строк: " + totalRemoved);
+  });
+})();
+
+// === v10.9: Clean orphaned/ghost SKUs from active kit BOM ===
+(function() {
+  var btn = document.getElementById("btnCleanGhostBom");
+  if (!btn) return;
+  btn.addEventListener("click", function() {
+    var wh = getActiveWh();
+    var sku = document.getElementById("buildSku").value;
+    var item = wh && wh.items ? wh.items.find(function(i) { return i.sku === sku; }) : null;
+    if (!item || !Array.isArray(item.bom)) return;
+
+    var removed = [];
+    var kept = [];
+    item.bom.forEach(function(b) {
+      if (!b || (!b.sku && !b.name)) return;
+      var resolved = (typeof resolveBomEntryToPoolSku === "function") ? resolveBomEntryToPoolSku(wh, b) : b.sku;
+      var comp = (typeof getPoolTargetItem === "function") ? getPoolTargetItem(wh, resolved) : wh.items.find(function(i) { return i.sku === resolved; });
+      if (!comp) {
+        removed.push(b.sku || b.name);
+      } else {
+        kept.push(b);
+      }
+    });
+
+    if (removed.length === 0) {
+      alert("В составе этого комплекта нет отсутствующих на складе SKU.");
+      return;
+    }
+
+    if (!confirm("Удалить из состава комплекта отсутствующие на складе позиции (" + removed.length + " шт.):\n" + removed.join(", ") + "?")) {
+      return;
+    }
+
+    if (typeof pushUndoSnapshot === "function") {
+      pushUndoSnapshot("Очистка рудиментов BOM: " + item.sku);
+    }
+    item.bom = kept;
+    wh.logs = wh.logs || [];
+    wh.logs.unshift({
+      id: "LOG-" + Date.now(),
+      ts: getNowStrV105(),
+      type: "Правка BOM",
+      sku: item.sku,
+      name: item.name,
+      qty: removed.length,
+      partner: "Система v10.9",
+      note: "Удалены отсутствующие SKU: " + removed.join(", ")
+    });
+    saveState();
+    updateBuildSummary();
+    if (typeof renderAll === "function") renderAll();
+    alert("Готово! Удалено строк: " + removed.length + " (" + removed.join(", ") + ")");
+  });
+})();
 
 function updatePartnerProductsUI() {
   var pType = document.getElementById("pType").value;
@@ -3119,7 +3251,6 @@ renderStock();
     });
   }
 })();
-
 </script>
 </body>
 </html>
