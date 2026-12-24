@@ -9,7 +9,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon.svg">
-<title>СкладПро v10.3-safe — Мультисклад, КД-импорт и контрагенты</title>
+<title>СкладПро v10.4-safe — Мультисклад, КД-импорт и контрагенты</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -208,7 +208,7 @@
 <header>
   <div class="header-top">
     <div>
-      <h1>СкладПро v10.3-safe</h1>
+      <h1>СкладПро v10.4-safe</h1>
       <span class="sub" id="storageStatus">Офлайн-режим готов</span>
     </div>
     <div class="header-btns">
@@ -254,7 +254,7 @@
           <input type="file" id="inpStockFileTop" accept=".xlsx,.xls,.csv,.txt" style="display:none;">
         </label>
       </div>
-      <div style="margin:6px 0 8px;"><label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#334155;cursor:pointer;"><input type="checkbox" id="groupCellsBySize" checked> Аккумуляторы по типоразмеру (18500 и др. в общий пул при сборке)</label></div>
+      <div style="margin:6px 0 8px;"><label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#334155;cursor:pointer;"><input type="checkbox" id="groupCellsBySize" checked> Аккумуляторы по типоразмеру (18500 и др. в общий пул при сборке)</label> <button type="button" class="btn-op btn-ship" id="btnMerge18500Pool" style="padding:4px 10px;font-size:12px;">Объединить 18500 в CELL-18500</button></div>
       <div class="tabs-filter" id="catFilters">
         <button type="button" class="chip active" data-cat="Все">Все</button>
         <button type="button" class="chip" data-cat="Комплектующие">Комплектующие</button>
@@ -826,17 +826,95 @@ function getItemNameBySku(sku) {
 
 
 // === v10.3 Helpers: BOM aggregation & form-factor battery pool ===
+
+// === v10.4 Helpers: Unified CELL-18500 pool & legacy SKU auto-routing ===
+var SKU_ALIASES_V104 = {
+  "CMP-103": "CELL-18500",
+  "CMP-106": "CELL-18500",
+  "CMP-107": "CELL-18500",
+  "CMP-181": "CELL-18500"
+};
+
+function resolveSkuAlias(sku) {
+  var s = String(sku || "").trim();
+  if (!s) return s;
+  if (SKU_ALIASES_V104[s]) return SKU_ALIASES_V104[s];
+  return s;
+}
+
+function findUnifiedPoolItem(wh, canonicalSku) {
+  if (!wh || !Array.isArray(wh.items)) return null;
+  var exact = wh.items.find(function(i) { return i.sku === canonicalSku; });
+  if (exact) return exact;
+  return null;
+}
+
+function migrateLegacy18500ToPool(wh) {
+  if (!wh || !Array.isArray(wh.items)) return { movedCount: 0, totalQty: 0 };
+  var legacySkus = Object.keys(SKU_ALIASES_V104);
+  var toMerge = wh.items.filter(function(it) {
+    if (!it) return false;
+    if (legacySkus.indexOf(it.sku) !== -1) return true;
+    var nm = String(it.name || "");
+    return it.sku !== "CELL-18500" && /18500/.test(nm) && /(аккумулятор|ncr18500)/i.test(nm);
+  });
+  if (toMerge.length === 0) {
+    var existing = findUnifiedPoolItem(wh, "CELL-18500");
+    return { movedCount: 0, totalQty: existing ? (Number(existing.qty) || 0) : 0 };
+  }
+
+  var pool = findUnifiedPoolItem(wh, "CELL-18500");
+  var totalQty = pool ? (Number(pool.qty) || 0) : 0;
+  var weightedSum = pool ? totalQty * (Number(pool.price) || 0) : 0;
+  var movedSkus = [];
+
+  toMerge.forEach(function(it) {
+    var q = Number(it.qty) || 0;
+    var pr = Number(it.price) || 0;
+    totalQty += q;
+    weightedSum += q * pr;
+    movedSkus.push(it.sku + " (" + q + ")");
+  });
+
+  var avgPrice = totalQty > 0 ? Math.round((weightedSum / totalQty) * 100) / 100 : 350;
+
+  if (!pool) {
+    pool = {
+      sku: "CELL-18500",
+      name: "Аккумуляторы типоразмер 18500 (общий пул)",
+      cat: "Комплектующие",
+      qty: totalQty,
+      unit: "шт.",
+      min: 50,
+      price: avgPrice,
+      loc: "Пул 18500"
+    };
+    wh.items.unshift(pool);
+  } else {
+    pool.cat = "Комплектующие";
+    pool.qty = totalQty;
+    if (avgPrice > 0) pool.price = avgPrice;
+  }
+
+  var removeSet = {};
+  toMerge.forEach(function(it) { removeSet[it.sku] = true; });
+  wh.items = wh.items.filter(function(it) { return !removeSet[it.sku]; });
+
+  return { movedCount: movedSkus.length, movedSkus: movedSkus, totalQty: totalQty };
+}
+
 function aggregateBomBySku(bom) {
   var map = {};
   var order = [];
   (bom || []).forEach(function(b) {
     if (!b || !b.sku) return;
+    var resolved = resolveSkuAlias(b.sku);
     var q = Number(b.qty) || 0;
-    if (!map[b.sku]) {
-      map[b.sku] = { sku: b.sku, qty: 0 };
-      order.push(b.sku);
+    if (!map[resolved]) {
+      map[resolved] = { sku: resolved, qty: 0 };
+      order.push(resolved);
     }
-    map[b.sku].qty += q;
+    map[resolved].qty += q;
   });
   return order.map(function(sku) { return map[sku]; });
 }
@@ -866,6 +944,7 @@ function getPoolQtyForItem(wh, targetItem) {
 }
 
 function deductFromPool(wh, targetSku, needQty) {
+  targetSku = resolveSkuAlias(targetSku);
   var target = wh.items.find(function(i) { return i.sku === targetSku; });
   if (!target) return;
   if (!isCellMatchEnabled()) {
@@ -2828,12 +2907,37 @@ renderStock();
 })();
 
 
-// === v10.3: Battery form-factor toggle ===
+// === v10.3/v10.4: Battery form-factor toggle & CELL-18500 pool migration ===
 (function() {
   var cellToggle = document.getElementById("groupCellsBySize");
   if (cellToggle) {
     cellToggle.addEventListener("change", function() {
       renderStock();
+    });
+  }
+  var btnMerge = document.getElementById("btnMerge18500Pool");
+  if (btnMerge) {
+    btnMerge.addEventListener("click", function() {
+      var wh = getActiveWh();
+      if (!wh) return;
+      if (!confirm("Объединить аккумуляторы 18500 (CMP-103, CMP-106, CMP-107, CMP-181 и др. 18500) в одну позицию CELL-18500 в «Комплектующих» с сохранением суммы и средневзвешенной цены?")) return;
+      if (typeof pushUndoSnapshot === "function") {
+        pushUndoSnapshot("Объединение АКБ 18500 в CELL-18500");
+      }
+      var res = migrateLegacy18500ToPool(wh);
+      wh.logs.unshift({
+        id: "LOG-" + Date.now(),
+        ts: nowStr(),
+        type: "Объединение",
+        sku: "CELL-18500",
+        name: "Аккумуляторы типоразмер 18500 (общий пул)",
+        qty: res.totalQty,
+        partner: "Система v10.4",
+        note: "Объединено позиций: " + res.movedCount + (res.movedSkus && res.movedSkus.length ? " (" + res.movedSkus.join(", ") + ")" : "")
+      });
+      saveState();
+      renderAll();
+      alert("Готово! В «Комплектующих» теперь CELL-18500: " + res.totalQty + " шт. (объединено: " + res.movedCount + ")");
     });
   }
 })();
