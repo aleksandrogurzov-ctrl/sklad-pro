@@ -9,7 +9,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon.svg">
-<title>СкладПро v10.4-safe — Мультисклад, КД-импорт и контрагенты</title>
+<title>СкладПро v10.7-safe — Мультисклад, КД-импорт и контрагенты</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -208,7 +208,7 @@
 <header>
   <div class="header-top">
     <div>
-      <h1>СкладПро v10.4-safe</h1>
+      <h1>СкладПро v10.7-safe</h1>
       <span class="sub" id="storageStatus">Офлайн-режим готов</span>
     </div>
     <div class="header-btns">
@@ -254,7 +254,7 @@
           <input type="file" id="inpStockFileTop" accept=".xlsx,.xls,.csv,.txt" style="display:none;">
         </label>
       </div>
-      <div style="margin:6px 0 8px;"><label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#334155;cursor:pointer;"><input type="checkbox" id="groupCellsBySize" checked> Аккумуляторы по типоразмеру (18500 и др. в общий пул при сборке)</label> <button type="button" class="btn-op btn-ship" id="btnMerge18500Pool" style="padding:4px 10px;font-size:12px;">Объединить 18500 в CELL-18500</button></div>
+      <div style="margin:6px 0 8px;"><label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#334155;cursor:pointer;"><input type="checkbox" id="groupCellsBySize" checked> Аккумуляторы по типоразмеру (18500 и др. в общий пул при сборке)</label> <button type="button" class="btn-op btn-ship" id="btnMerge18500Pool" style="padding:4px 10px;font-size:12px;">Объединить 18500 (тип 18500)</button> <button type="button" class="btn-op btn-ship" id="btnMergeCR123Pool" style="padding:4px 10px;font-size:12px;">Объединить аккумулятор (CR123)</button></div>
       <div class="tabs-filter" id="catFilters">
         <button type="button" class="chip active" data-cat="Все">Все</button>
         <button type="button" class="chip" data-cat="Комплектующие">Комплектующие</button>
@@ -849,25 +849,53 @@ function findUnifiedPoolItem(wh, canonicalSku) {
   return null;
 }
 
-function migrateLegacy18500ToPool(wh) {
-  if (!wh || !Array.isArray(wh.items)) return { movedCount: 0, totalQty: 0 };
-  var legacySkus = Object.keys(SKU_ALIASES_V104);
-  var toMerge = wh.items.filter(function(it) {
-    if (!it) return false;
-    if (legacySkus.indexOf(it.sku) !== -1) return true;
-    var nm = String(it.name || "");
-    return it.sku !== "CELL-18500" && /18500/.test(nm) && /(аккумулятор|ncr18500)/i.test(nm);
-  });
-  if (toMerge.length === 0) {
-    var existing = findUnifiedPoolItem(wh, "CELL-18500");
-    return { movedCount: 0, totalQty: existing ? (Number(existing.qty) || 0) : 0 };
-  }
 
-  var pool = findUnifiedPoolItem(wh, "CELL-18500");
+function getNowStrV105() {
+  if (typeof nowStr === "function") return getNowStrV105();
+  var d = new Date();
+  var pad = function(n) { return n < 10 ? "0" + n : String(n); };
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+}
+
+var SKU_ALIASES_V105 = {
+  "CMP-103": "CELL-18500",
+  "CMP-106": "CELL-18500",
+  "CMP-107": "CELL-18500",
+  "CMP-181": "CELL-18500"
+};
+
+function resolveSkuAliasV105(sku) {
+  var s = String(sku || "").trim();
+  if (!s) return s;
+  if (SKU_ALIASES_V105[s]) return SKU_ALIASES_V105[s];
+  if (typeof SKU_ALIASES_V104 !== "undefined" && SKU_ALIASES_V104[s]) return SKU_ALIASES_V104[s];
+  return s;
+}
+
+function isStrict18500BatteryItem(it) {
+  if (!it || it.sku === "CELL-18500") return false;
+  var nm = String(it.name || "").toLowerCase();
+  if (nm.indexOf("аккумулятор") !== -1 && (nm.indexOf("тип 18500") !== -1 || nm.indexOf("18500)") !== -1)) return true;
+  return false;
+}
+
+function isStrictCR123BatteryItem(it) {
+  if (!it || it.sku === "CELL-CR123") return false;
+  var nm = String(it.name || "").toLowerCase();
+  if (nm.indexOf("аккумулятор") !== -1 && nm.indexOf("cr123") !== -1) return true;
+  return false;
+}
+
+function migrateBatteryPoolV105(wh, poolSku, poolName, matcherFn, defaultLoc) {
+  if (!wh || !Array.isArray(wh.items)) return { movedCount: 0, movedSkus: [], totalQty: 0 };
+  var toMerge = wh.items.filter(function(it) { return matcherFn(it); });
+  var pool = wh.items.find(function(i) { return i.sku === poolSku; });
+  if (toMerge.length === 0) {
+    return { movedCount: 0, movedSkus: [], totalQty: pool ? (Number(pool.qty) || 0) : 0 };
+  }
   var totalQty = pool ? (Number(pool.qty) || 0) : 0;
   var weightedSum = pool ? totalQty * (Number(pool.price) || 0) : 0;
   var movedSkus = [];
-
   toMerge.forEach(function(it) {
     var q = Number(it.qty) || 0;
     var pr = Number(it.price) || 0;
@@ -875,19 +903,17 @@ function migrateLegacy18500ToPool(wh) {
     weightedSum += q * pr;
     movedSkus.push(it.sku + " (" + q + ")");
   });
-
   var avgPrice = totalQty > 0 ? Math.round((weightedSum / totalQty) * 100) / 100 : 350;
-
   if (!pool) {
     pool = {
-      sku: "CELL-18500",
-      name: "Аккумуляторы типоразмер 18500 (общий пул)",
+      sku: poolSku,
+      name: poolName,
       cat: "Комплектующие",
       qty: totalQty,
       unit: "шт.",
       min: 50,
       price: avgPrice,
-      loc: "Пул 18500"
+      loc: defaultLoc
     };
     wh.items.unshift(pool);
   } else {
@@ -895,20 +921,96 @@ function migrateLegacy18500ToPool(wh) {
     pool.qty = totalQty;
     if (avgPrice > 0) pool.price = avgPrice;
   }
-
   var removeSet = {};
   toMerge.forEach(function(it) { removeSet[it.sku] = true; });
   wh.items = wh.items.filter(function(it) { return !removeSet[it.sku]; });
-
   return { movedCount: movedSkus.length, movedSkus: movedSkus, totalQty: totalQty };
 }
 
-function aggregateBomBySku(bom) {
+function migrateLegacy18500ToPool(wh) {
+  return migrateBatteryPoolV105(
+    wh,
+    "CELL-18500",
+    "Аккумуляторы типоразмер 18500 (общий пул)",
+    isStrict18500BatteryItem,
+    "Пул 18500"
+  );
+}
+
+function migrateCR123ToPool(wh) {
+  return migrateBatteryPoolV105(
+    wh,
+    "CELL-CR123",
+    "Аккумуляторы CR123 (общий пул)",
+    isStrictCR123BatteryItem,
+    "Пул CR123"
+  );
+}
+
+
+// === v10.6: BOM entry reverse routing (legacy SKU + battery names -> CELL-18500 / CELL-CR123) ===
+var BOM_POOL_MARKERS_V107 = {
+  CR123: ["cr123", "cr-123", "123a", "16340"],
+  CELL_18500_TOKENS: ["18500", "18 500", "icr18500", "ncr18500"],
+  CELL_18500_SYSTEMS: ["бб", "сдг", "сдк", "сдн", "бив", "мпо", "зу", "аэро", "бп", "сдк-м", "слиб"],
+  POWER_WORDS: ["аккумулятор", "батарея", "элемент питания", "акб", "cell"]
+};
+
+function hasAnyTokenV107(text, tokens) {
+  if (!text || !tokens) return false;
+  for (var i = 0; i < tokens.length; i++) {
+    if (text.indexOf(tokens[i]) !== -1) return true;
+  }
+  return false;
+}
+
+function resolveBomEntryToPoolSku(wh, bomEntry) {
+  if (!bomEntry) return "";
+  var rawSku = String(bomEntry.sku || "").trim();
+  if (rawSku === "CELL-18500" || rawSku === "CELL-CR123") return rawSku;
+  var byAlias = (typeof resolveSkuAliasV105 === "function") ? resolveSkuAliasV105(rawSku) : rawSku;
+  if (byAlias !== rawSku) return byAlias;
+
+  var nameHint = String(bomEntry.name || "");
+  if (!nameHint && wh && Array.isArray(wh.items)) {
+    var found = wh.items.find(function(i) { return i.sku === rawSku; });
+    if (found) nameHint = String(found.name || "");
+  }
+  var low = nameHint.toLowerCase().replace(/ё/g, "е");
+  var hasPowerWord = hasAnyTokenV107(low, BOM_POOL_MARKERS_V107.POWER_WORDS);
+
+  if (hasAnyTokenV107(low, BOM_POOL_MARKERS_V107.CR123) && (hasPowerWord || low.indexOf("cr") !== -1)) {
+    return "CELL-CR123";
+  }
+
+  if (hasAnyTokenV107(low, BOM_POOL_MARKERS_V107.CELL_18500_TOKENS)) {
+    return "CELL-18500";
+  }
+
+  if (hasPowerWord && hasAnyTokenV107(low, BOM_POOL_MARKERS_V107.CELL_18500_SYSTEMS)) {
+    return "CELL-18500";
+  }
+
+  return rawSku;
+}
+
+function getPoolTargetItem(wh, poolSku) {
+  if (!wh || !Array.isArray(wh.items)) return null;
+  var exact = wh.items.find(function(i) { return i.sku === poolSku; });
+  if (exact) return exact;
+  if (poolSku === "CELL-18500" && typeof isCellMatchEnabled === "function" && isCellMatchEnabled()) {
+    return wh.items.find(function(i) { return extractFormFactorKey(i.name) === "CELL_18500"; }) || null;
+  }
+  return null;
+}
+
+function aggregateBomBySku(bom, wh) {
   var map = {};
   var order = [];
+  var activeWh = wh || (typeof getActiveWh === "function" ? getActiveWh() : null);
   (bom || []).forEach(function(b) {
-    if (!b || !b.sku) return;
-    var resolved = resolveSkuAlias(b.sku);
+    if (!b || (!b.sku && !b.name)) return;
+    var resolved = resolveBomEntryToPoolSku(activeWh, b);
     var q = Number(b.qty) || 0;
     if (!map[resolved]) {
       map[resolved] = { sku: resolved, qty: 0 };
@@ -944,7 +1046,7 @@ function getPoolQtyForItem(wh, targetItem) {
 }
 
 function deductFromPool(wh, targetSku, needQty) {
-  targetSku = resolveSkuAlias(targetSku);
+  targetSku = resolveSkuAliasV105(targetSku);
   var target = wh.items.find(function(i) { return i.sku === targetSku; });
   if (!target) return;
   if (!isCellMatchEnabled()) {
@@ -970,6 +1072,14 @@ function deductFromPool(wh, targetSku, needQty) {
       remaining -= take;
     }
   });
+}
+
+
+// === v10.5-fix: safe renderAll wrapper ===
+function renderAll() {
+  if (typeof renderStock === "function") { try { renderStock(); } catch (e) { console.warn("renderStock:", e); } }
+  if (typeof renderLogs === "function") { try { renderLogs(); } catch (e) { console.warn("renderLogs:", e); } }
+  if (typeof renderPartners === "function") { try { renderPartners(); } catch (e) { console.warn("renderPartners:", e); } }
 }
 
 function renderStock() {
@@ -1002,7 +1112,7 @@ function renderStock() {
     var isAssemblable = item.cat === "Готовые изделия" || item.cat === "Комплекты";
     var bomHtml = "";
     if (isAssemblable && item.bom && item.bom.length > 0) {
-      var aggBom = aggregateBomBySku(item.bom);
+      var aggBom = aggregateBomBySku(item.bom, wh);
       var parts = aggBom.map(function(b) {
         var nm = getItemNameBySku(b.sku);
         var fk = extractFormFactorKey(nm);
@@ -2647,15 +2757,19 @@ document.getElementById("btnConfirmBuild").addEventListener("click", function() 
   var item = wh.items.find(function(i) { return i.sku === sku; });
   if (!item) return;
 
-  var aggBom = aggregateBomBySku(item.bom);
+  var aggBom = aggregateBomBySku(item.bom, wh);
   var shortages = [];
+  var poolNotes = [];
   aggBom.forEach(function(b) {
-    var comp = wh.items.find(function(i) { return i.sku === b.sku; });
+    var comp = getPoolTargetItem(wh, b.sku);
     var need = b.qty * qty;
     var avail = comp ? getPoolQtyForItem(wh, comp) : 0;
+    if (b.sku === "CELL-18500" || b.sku === "CELL-CR123") {
+      poolNotes.push(b.sku + " -" + need);
+    }
     if (!comp || avail < need) {
-      var suffix = isCellMatchEnabled() && comp && extractFormFactorKey(comp.name) ? " (пул)" : "";
-      shortages.push((comp ? comp.name : b.sku) + suffix + " (нужно " + need + ", есть " + avail + ")");
+      var label = comp ? (comp.sku + " — " + comp.name) : b.sku;
+      shortages.push(label + " (нужно " + need + ", есть " + avail + ")");
     }
   });
 
@@ -2665,27 +2779,33 @@ document.getElementById("btnConfirmBuild").addEventListener("click", function() 
 
   pushUndoSnapshot("Сборка: " + item.name + " × " + qty);
   aggBom.forEach(function(b) {
-    deductFromPool(wh, b.sku, b.qty * qty);
+    var target = getPoolTargetItem(wh, b.sku);
+    if (target) {
+      deductFromPool(wh, target.sku, b.qty * qty);
+    } else {
+      deductFromPool(wh, b.sku, b.qty * qty);
+    }
   });
 
   item.qty = (Number(item.qty) || 0) + qty;
   var totalCost = aggBom.reduce(function(sum, b) {
-    var comp = wh.items.find(function(i) { return i.sku === b.sku; });
+    var comp = getPoolTargetItem(wh, b.sku);
     return sum + (comp ? (Number(comp.price) || 0) * b.qty * qty : 0);
   }, 0);
   if (totalCost > 0) {
     item.price = Math.round((totalCost / qty) * 100) / 100;
   }
 
+  wh.logs = wh.logs || [];
   wh.logs.unshift({
     id: "LOG-" + Date.now(),
-    ts: nowStr(),
+    ts: getNowStrV105(),
     type: "Сборка",
     sku: item.sku,
     name: item.name,
     qty: qty,
     partner: contractor || "Собственная сборка",
-    note: "Собрано по составу (сумма по SKU)" + (isCellMatchEnabled() ? ", пул АКБ по типоразмеру" : "")
+    note: "Собрано по составу (сумма по SKU)" + (poolNotes.length ? ", списано из пула: " + poolNotes.join(", ") : "")
   });
 
   saveState();
@@ -2907,7 +3027,7 @@ renderStock();
 })();
 
 
-// === v10.3/v10.4: Battery form-factor toggle & CELL-18500 pool migration ===
+// === v10.3/v10.5: Battery form-factor toggle & strict 18500 / CR123 pool migrations ===
 (function() {
   var cellToggle = document.getElementById("groupCellsBySize");
   if (cellToggle) {
@@ -2920,24 +3040,51 @@ renderStock();
     btnMerge.addEventListener("click", function() {
       var wh = getActiveWh();
       if (!wh) return;
-      if (!confirm("Объединить аккумуляторы 18500 (CMP-103, CMP-106, CMP-107, CMP-181 и др. 18500) в одну позицию CELL-18500 в «Комплектующих» с сохранением суммы и средневзвешенной цены?")) return;
+      if (!confirm("Объединить ТОЛЬКО позиции «аккумулятор (тип 18500)» в CELL-18500 в «Комплектующих» с сохранением суммы и средневзвешенной цены?")) return;
       if (typeof pushUndoSnapshot === "function") {
-        pushUndoSnapshot("Объединение АКБ 18500 в CELL-18500");
+        pushUndoSnapshot("Объединение АКБ (тип 18500) в CELL-18500");
       }
       var res = migrateLegacy18500ToPool(wh);
+      wh.logs = wh.logs || [];
       wh.logs.unshift({
         id: "LOG-" + Date.now(),
-        ts: nowStr(),
+        ts: getNowStrV105(),
         type: "Объединение",
         sku: "CELL-18500",
         name: "Аккумуляторы типоразмер 18500 (общий пул)",
         qty: res.totalQty,
-        partner: "Система v10.4",
+        partner: "Система v10.5",
         note: "Объединено позиций: " + res.movedCount + (res.movedSkus && res.movedSkus.length ? " (" + res.movedSkus.join(", ") + ")" : "")
       });
       saveState();
       renderAll();
       alert("Готово! В «Комплектующих» теперь CELL-18500: " + res.totalQty + " шт. (объединено: " + res.movedCount + ")");
+    });
+  }
+  var btnMergeCR123 = document.getElementById("btnMergeCR123Pool");
+  if (btnMergeCR123) {
+    btnMergeCR123.addEventListener("click", function() {
+      var wh = getActiveWh();
+      if (!wh) return;
+      if (!confirm("Объединить позиции «аккумулятор» (CR123) в CELL-CR123 в «Комплектующих» с сохранением суммы и средневзвешенной цены?")) return;
+      if (typeof pushUndoSnapshot === "function") {
+        pushUndoSnapshot("Объединение АКБ CR123 в CELL-CR123");
+      }
+      var res = migrateCR123ToPool(wh);
+      wh.logs = wh.logs || [];
+      wh.logs.unshift({
+        id: "LOG-" + Date.now(),
+        ts: getNowStrV105(),
+        type: "Объединение",
+        sku: "CELL-CR123",
+        name: "Аккумуляторы CR123 (общий пул)",
+        qty: res.totalQty,
+        partner: "Система v10.5",
+        note: "Объединено позиций: " + res.movedCount + (res.movedSkus && res.movedSkus.length ? " (" + res.movedSkus.join(", ") + ")" : "")
+      });
+      saveState();
+      renderAll();
+      alert("Готово! В «Комплектующих» теперь CELL-CR123: " + res.totalQty + " шт. (объединено: " + res.movedCount + ")");
     });
   }
 })();
