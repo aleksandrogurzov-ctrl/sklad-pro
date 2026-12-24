@@ -9,7 +9,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon.svg">
-<title>СкладПро v10.1-safe — Мультисклад, КД-импорт и контрагенты</title>
+<title>СкладПро v10.2-safe — Мультисклад, КД-импорт и контрагенты</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -208,7 +208,7 @@
 <header>
   <div class="header-top">
     <div>
-      <h1>СкладПро v10.1-safe</h1>
+      <h1>СкладПро v10.2-safe</h1>
       <span class="sub" id="storageStatus">Офлайн-режим готов</span>
     </div>
     <div class="header-btns">
@@ -862,6 +862,9 @@ function renderStock() {
     var buildBtnHtml = (isAssemblable && item.bom && item.bom.length > 0)
       ? '<button type="button" class="btn-op btn-build" data-build-sku="' + safeSku + '">⚙️ Собрать</button>'
       : '';
+    var writeOffBtnHtml = isAssemblable
+      ? '<button type="button" class="btn-op btn-out" data-sku="' + safeSku + '" data-op="Списание" title="Списать со склада / продать">📤 Списать</button>'
+      : '';
 
     var card = document.createElement("div");
     card.className = "item-card";
@@ -889,8 +892,9 @@ function renderStock() {
         '</div>' +
         '<div class="action-btns">' +
           buildBtnHtml +
+          writeOffBtnHtml +
           '<button type="button" class="btn-op btn-in" data-sku="' + safeSku + '" data-op="Приход">+ Приход</button>' +
-          '<button type="button" class="btn-op btn-out" data-sku="' + safeSku + '" data-op="Расход">− Расход</button>' +
+          (!isAssemblable ? '<button type="button" class="btn-op btn-out" data-sku="' + safeSku + '" data-op="Расход">− Расход</button>' : '') +
           '<button type="button" class="btn-op btn-edit" data-edit-sku="' + safeSku + '" title="Редактировать">✏️</button>' +
           '<button type="button" class="btn-op btn-del" data-del-sku="' + safeSku + '" title="Удалить">🗑️</button>' +
         '</div>' +
@@ -1993,14 +1997,24 @@ function openOpModal(sku, type) {
   if (!item) return;
   document.getElementById("opSku").value = sku;
   document.getElementById("opType").value = type;
-  document.getElementById("opModalTitle").textContent = type === "Приход" ? "➕ Оформить приход" : "➖ Оформить расход";
+  document.getElementById("opModalTitle").textContent = type === "Приход" ? "➕ Оформить приход" : (type === "Списание" ? "📤 Списать / Продать со склада" : "➖ Оформить расход");
+  var opPartnerLbl = document.getElementById("opPartnerLabel");
+  if (opPartnerLbl) {
+    opPartnerLbl.textContent = type === "Списание"
+      ? "Куда продаём / Заказчик (или причина списания)"
+      : "Контрагент (Поставщик / Подрядчик / Заказчик)";
+  }
   document.getElementById("opItemName").value = item.sku + " — " + item.name + " (ост: " + item.qty + ")";
   document.getElementById("opQty").value = 1;
   document.getElementById("opNote").value = "";
+  var opNoteEl = document.getElementById("opNote");
+  if (opNoteEl) opNoteEl.placeholder = type === "Списание" ? "Куда продали, номер счёта/УПД или причина списания" : "Например: УПД №45 или На сборку";
 
   var sel = document.getElementById("opPartnerSelect");
   var filteredPartners = state.partners.filter(function(p) {
-    return type === "Приход" ? (p.type === "Поставщик" || p.type === "Подрядчик") : (p.type === "Подрядчик" || p.type === "Заказчик");
+    if (type === "Приход") return p.type === "Поставщик" || p.type === "Подрядчик";
+    if (type === "Списание") return p.type === "Заказчик" || p.type === "Подрядчик";
+    return p.type === "Подрядчик" || p.type === "Заказчик";
   });
   sel.innerHTML = '<option value="">— Без контрагента (внутреннее) —</option>' +
     filteredPartners.map(function(p) { return '<option value="' + p.name + '">' + p.type + ': ' + p.name + '</option>'; }).join("");
@@ -2453,8 +2467,12 @@ document.getElementById("btnSaveOp").addEventListener("click", function() {
   var item = wh.items.find(function(i) { return i.sku === sku; });
   if (!item) return alert("Позиция не найдена на складе");
   pushUndoSnapshot(type + ": " + item.name + " (" + qty + ")");
-  if (type === "Приход") item.qty += qty;
-  else item.qty = Math.max(0, item.qty - qty);
+  if (type === "Приход") {
+    item.qty += qty;
+  } else {
+    if (qty > item.qty && !confirm("На складе только " + item.qty + " " + (item.unit || "шт.") + ". Списать в 0?")) return;
+    item.qty = Math.max(0, item.qty - qty);
+  }
 
   var fullNote = [partner, rawNote].filter(Boolean).join(" • ");
   var now = new Date().toLocaleString("ru-RU", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" });
