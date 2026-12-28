@@ -9,7 +9,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon.svg">
-<title>СкладПро v10.13-safe — Мультисклад, КД-импорт и контрагенты</title>
+<title>СкладПро v10.14-safe — Мультисклад, КД-импорт и контрагенты</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -208,7 +208,7 @@
 <header>
   <div class="header-top">
     <div>
-      <h1>СкладПро v10.13-safe</h1>
+      <h1>СкладПро v10.14-safe</h1>
       <span class="sub" id="storageStatus">Офлайн-режим готов</span>
     </div>
     <div class="header-btns">
@@ -567,6 +567,21 @@
       <div style="font-size:11px; color:#64748b; margin-top:6px;">
         У каждой позиции свои счётчики «Заказано» и «Поставлено» (в шт.). Остаток считается автоматически.
       </div>
+    </div>
+    <div class="form-group hidden" id="pCustomerSpecGroup" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+        <label style="margin:0; font-weight:600; color:#334155;">Спецификация продукции заказчика (из файла)</label>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <label class="btn-op" style="font-size:11px; padding:4px 8px; background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd; cursor:pointer; margin:0;">
+            📥 Загрузить файл (.csv, .txt, .tsv, .json, .xlsx)
+            <input type="file" id="inpCustomerSpecFile" accept=".csv,.txt,.tsv,.json,.xlsx,.xls" style="display:none;">
+          </label>
+          <button type="button" id="btnClearCustomerSpec" class="btn-op" style="font-size:11px; padding:4px 8px; background:#fef2f2; color:#991b1b; border:1px solid #fecaca;">Очистить</button>
+        </div>
+      </div>
+      <div id="pCustomerSpecMeta" style="font-size:11px; color:#64748b; margin-bottom:6px;">Файл не загружен</div>
+      <div id="pCustomerSpecList" style="display:flex; flex-direction:column; gap:6px; max-height:220px; overflow:auto;"></div>
+      <div id="pCustomerSpecCalcBox" style="margin-top:8px; padding:8px; background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; font-size:12px;"></div>
     </div>
     <div class="form-group">
       <label>Примечание / Условия работы</label>
@@ -1350,6 +1365,14 @@ function renderPartners() {
         '</div>' +
         productsHtml +
         orderStatsHtml +
+        (p.type === "Заказчик" && p.spec && Array.isArray(p.spec.items) && p.spec.items.length > 0
+          ? '<div style="margin-top:8px; padding:8px 10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; font-size:12px;">' +
+              '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">' +
+                '<span>📄 Спецификация: <b>' + p.spec.items.length + '</b> поз.' + (p.spec.fileName ? ' (' + escAttr(p.spec.fileName) + ')' : '') + '</span>' +
+                '<button type="button" class="btn-op" style="font-size:11px; padding:3px 8px; background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd;" data-calc-spec="' + escAttr(p.id) + '">🧮 Расчёт оборудования</button>' +
+              '</div>' +
+            '</div>'
+          : '') +
       '</div>' +
       noteHtml;
     list.appendChild(card);
@@ -2751,6 +2774,250 @@ if (_btnAddPO) {
   });
 }
 
+
+var _draftCustomerSpec = { fileName: "", uploadedAt: "", items: [] };
+
+function normalizeSpecQty(v) {
+  if (typeof v === "number") return isFinite(v) && v > 0 ? v : 0;
+  var s = String(v || "").replace(",", ".").replace(/[^\d.]/g, "");
+  var n = parseFloat(s);
+  return isFinite(n) && n > 0 ? n : 0;
+}
+
+function parseSpecTextRows(text) {
+  var lines = String(text || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+  var out = [];
+  lines.forEach(function(line) {
+    var raw = line.trim();
+    if (!raw) return;
+    if (/^(sku|артикул|код|наименование|название|позиция|товар|кол-?во|количество|qty)([\t;,|]|$)/i.test(raw)) return;
+    var sep = raw.indexOf("\t") !== -1 ? "\t" : (raw.indexOf(";") !== -1 ? ";" : (raw.indexOf("|") !== -1 ? "|" : ","));
+    var parts = raw.split(sep).map(function(p) { return p.replace(/^["']|["']$/g, "").trim(); });
+    var sku = "", name = "", qty = 1;
+    if (parts.length >= 3) {
+      sku = parts[0];
+      name = parts[1];
+      qty = normalizeSpecQty(parts[2]) || 1;
+    } else if (parts.length === 2) {
+      var q2 = normalizeSpecQty(parts[1]);
+      if (q2 > 0 && !/[a-zа-яё]{3,}/i.test(parts[1])) {
+        name = parts[0];
+        qty = q2;
+      } else {
+        sku = parts[0];
+        name = parts[1];
+        qty = 1;
+      }
+    } else {
+      name = parts[0];
+      qty = 1;
+    }
+    if (sku || name) {
+      out.push({ sku: sku, name: name || sku, qty: qty });
+    }
+  });
+  return out;
+}
+
+function parseSpecFileContent(file, done) {
+  var fname = (file && file.name) ? file.name : "spec";
+  var lower = fname.toLowerCase();
+  var reader = new FileReader();
+  reader.onload = function(ev) {
+    var buf = ev.target.result;
+    var rows = [];
+    try {
+      if (lower.endsWith(".json")) {
+        var txt = new TextDecoder("utf-8").decode(buf);
+        var data = JSON.parse(txt);
+        var arr = Array.isArray(data) ? data : (Array.isArray(data.items) ? data.items : []);
+        rows = arr.map(function(r) {
+          return {
+            sku: String(r.sku || r.code || r.art || "").trim(),
+            name: String(r.name || r.title || r.product || r.sku || "").trim(),
+            qty: normalizeSpecQty(r.qty != null ? r.qty : (r.count != null ? r.count : 1)) || 1
+          };
+        }).filter(function(x) { return x.sku || x.name; });
+      } else if ((lower.endsWith(".xlsx") || lower.endsWith(".xls")) && typeof XLSX !== "undefined") {
+        var wb = XLSX.read(buf, { type: "array" });
+        var sheet = wb.Sheets[wb.SheetNames[0]];
+        var matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+        var lines = matrix.map(function(r) { return r.join("\t"); }).join("\n");
+        rows = parseSpecTextRows(lines);
+      } else {
+        var txt2 = "";
+        try { txt2 = new TextDecoder("utf-8", { fatal: false }).decode(buf); } catch (e) { txt2 = String(buf || ""); }
+        rows = parseSpecTextRows(txt2);
+      }
+    } catch (err) {
+      alert("Ошибка разбора файла спецификации: " + err.message);
+      return;
+    }
+    done({
+      fileName: fname,
+      uploadedAt: (typeof getNowStrV105 === "function") ? getNowStrV105() : new Date().toISOString().slice(0, 16).replace("T", " "),
+      items: rows
+    });
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function findWarehouseItemForSpec(wh, specRow) {
+  if (!wh || !Array.isArray(wh.items) || !specRow) return null;
+  var skuNorm = String(specRow.sku || "").trim().toLowerCase();
+  var nameNorm = String(specRow.name || "").trim().toLowerCase();
+  if (skuNorm && typeof resolveSkuAliasV105 === "function") {
+    var aliased = resolveSkuAliasV105(skuNorm.toUpperCase()).toLowerCase();
+    var byAlias = wh.items.find(function(it) { return String(it.sku || "").toLowerCase() === aliased; });
+    if (byAlias) return byAlias;
+  }
+  if (skuNorm) {
+    var bySku = wh.items.find(function(it) { return String(it.sku || "").toLowerCase() === skuNorm; });
+    if (bySku) return bySku;
+  }
+  if (nameNorm) {
+    var byName = wh.items.find(function(it) {
+      var n = String(it.name || "").toLowerCase();
+      return n === nameNorm || n.indexOf(nameNorm) !== -1 || nameNorm.indexOf(n) !== -1;
+    });
+    if (byName) return byName;
+  }
+  return null;
+}
+
+function calculateEquipmentForSpec(specItems) {
+  var wh = (typeof getActiveWh === "function") ? getActiveWh() : null;
+  var needMap = {};
+  var order = [];
+  var unmatchedSpec = [];
+
+  function addNeed(sku, name, qty, sourceKit) {
+    var key = (sku || name || "").trim();
+    if (!key) return;
+    if (!needMap[key]) {
+      needMap[key] = { sku: sku || key, name: name || key, need: 0, sources: [] };
+      order.push(key);
+    }
+    needMap[key].need += Number(qty) || 0;
+    if (sourceKit && needMap[key].sources.indexOf(sourceKit) === -1) {
+      needMap[key].sources.push(sourceKit);
+    }
+  }
+
+  (specItems || []).forEach(function(row) {
+    var qty = normalizeSpecQty(row.qty) || 1;
+    var match = findWarehouseItemForSpec(wh, row);
+    if (match && Array.isArray(match.bom) && match.bom.length > 0) {
+      match.bom.forEach(function(b) {
+        if (!b || (!b.sku && !b.name)) return;
+        var resolved = (typeof resolveBomEntryToPoolSku === "function") ? resolveBomEntryToPoolSku(wh, b) : b.sku;
+        var comp = (typeof getPoolTargetItem === "function") ? getPoolTargetItem(wh, resolved) : (wh && wh.items.find(function(x) { return x.sku === resolved; }));
+        addNeed(resolved || b.sku, comp ? comp.name : (b.name || resolved), (Number(b.qty) || 0) * qty, match.sku || match.name);
+      });
+    } else if (match) {
+      var resolvedSelf = (typeof resolveBomEntryToPoolSku === "function") ? resolveBomEntryToPoolSku(wh, match) : match.sku;
+      var compSelf = (typeof getPoolTargetItem === "function") ? getPoolTargetItem(wh, resolvedSelf) : match;
+      addNeed(resolvedSelf || match.sku, compSelf ? compSelf.name : match.name, qty, "Прямая позиция");
+    } else {
+      unmatchedSpec.push(row);
+    }
+  });
+
+  var rows = order.map(function(key) {
+    var r = needMap[key];
+    var comp = (typeof getPoolTargetItem === "function") ? getPoolTargetItem(wh, r.sku) : (wh && wh.items.find(function(x) { return x.sku === r.sku; }));
+    var have = comp ? (typeof getPoolQtyForItem === "function" ? getPoolQtyForItem(wh, comp) : (Number(comp.qty) || 0)) : 0;
+    var deficit = Math.max(0, r.need - have);
+    return { sku: r.sku, name: r.name, need: r.need, have: have, deficit: deficit, sources: r.sources };
+  });
+
+  return { rows: rows, unmatchedSpec: unmatchedSpec };
+}
+
+function renderCustomerSpecCalcHtml(spec) {
+  var items = (spec && Array.isArray(spec.items)) ? spec.items : [];
+  if (items.length === 0) return '<span style="color:#64748b;">Загрузите файл спецификации, чтобы рассчитать необходимое оборудование.</span>';
+  var calc = calculateEquipmentForSpec(items);
+  var deficits = calc.rows.filter(function(x) { return x.deficit > 0; });
+  var htmlRows = calc.rows.slice(0, 12).map(function(r) {
+    var ok = r.deficit === 0;
+    return '<div style="display:flex; justify-content:space-between; gap:8px; padding:3px 0; border-bottom:1px dashed #e2e8f0;">' +
+      '<span><b>' + escAttr(r.sku) + '</b> ' + escAttr(r.name) + '</span>' +
+      '<span style="white-space:nowrap; color:' + (ok ? '#15803d' : '#dc2626') + ';">нужно ' + r.need + ' / есть ' + r.have + (ok ? ' ✓' : ' (дозакупить ' + r.deficit + ')') + '</span>' +
+    '</div>';
+  }).join("");
+  var extra = calc.rows.length > 12 ? '<div style="color:#64748b; margin-top:4px;">...и ещё позиций: ' + (calc.rows.length - 12) + '</div>' : '';
+  var unm = calc.unmatchedSpec.length > 0
+    ? '<div style="color:#b45309; margin-top:6px;">⚠️ Не найдены в справочнике склада: ' + calc.unmatchedSpec.map(function(u) { return escAttr(u.sku || u.name); }).join(", ") + '</div>'
+    : '';
+  return '<div><b>Расчёт оборудования по складу:</b> позиций ' + calc.rows.length + ', к дозакупке ' + deficits.length + '</div>' +
+    '<div style="margin-top:6px;">' + htmlRows + extra + '</div>' + unm;
+}
+
+function refreshCustomerSpecModalUI() {
+  var meta = document.getElementById("pCustomerSpecMeta");
+  var list = document.getElementById("pCustomerSpecList");
+  var calcBox = document.getElementById("pCustomerSpecCalcBox");
+  if (!meta || !list || !calcBox) return;
+
+  var items = (_draftCustomerSpec && Array.isArray(_draftCustomerSpec.items)) ? _draftCustomerSpec.items : [];
+  if (_draftCustomerSpec && _draftCustomerSpec.fileName) {
+    meta.textContent = "Файл: " + _draftCustomerSpec.fileName + (_draftCustomerSpec.uploadedAt ? " • " + _draftCustomerSpec.uploadedAt : "") + " • позиций: " + items.length;
+  } else {
+    meta.textContent = "Файл не загружен";
+  }
+
+  if (items.length === 0) {
+    list.innerHTML = '<div style="font-size:12px; color:#64748b;">Нет загруженных строк спецификации.</div>';
+  } else {
+    list.innerHTML = items.map(function(it, idx) {
+      return '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#ffffff; border:1px solid #e2e8f0; border-radius:6px; padding:5px 8px; font-size:12px;">' +
+        '<span><b>' + escAttr(it.sku || "—") + '</b> ' + escAttr(it.name || "") + '</span>' +
+        '<span style="white-space:nowrap;"><b>' + (Number(it.qty) || 0) + '</b> шт. <button type="button" class="btn-op btn-del" data-del-spec-row="' + idx + '" style="padding:2px 6px; font-size:11px;">✕</button></span>' +
+      '</div>';
+    }).join("");
+  }
+  calcBox.innerHTML = renderCustomerSpecCalcHtml(_draftCustomerSpec);
+}
+
+var _inpSpecFile = document.getElementById("inpCustomerSpecFile");
+if (_inpSpecFile) {
+  _inpSpecFile.addEventListener("change", function(e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    parseSpecFileContent(f, function(parsed) {
+      _draftCustomerSpec = parsed;
+      var prodEl = document.getElementById("pProducts");
+      if (prodEl && parsed.items.length > 0 && !prodEl.value.trim()) {
+        prodEl.value = parsed.items.map(function(x) { return (x.sku ? x.sku + " — " : "") + x.name + " (" + x.qty + " шт.)"; }).join("\n");
+      }
+      refreshCustomerSpecModalUI();
+    });
+    e.target.value = "";
+  });
+}
+
+var _btnClearSpec = document.getElementById("btnClearCustomerSpec");
+if (_btnClearSpec) {
+  _btnClearSpec.addEventListener("click", function() {
+    _draftCustomerSpec = { fileName: "", uploadedAt: "", items: [] };
+    refreshCustomerSpecModalUI();
+  });
+}
+
+var _specListEl = document.getElementById("pCustomerSpecList");
+if (_specListEl) {
+  _specListEl.addEventListener("click", function(e) {
+    var btn = e.target.closest("[data-del-spec-row]");
+    if (!btn) return;
+    var idx = parseInt(btn.getAttribute("data-del-spec-row"), 10);
+    if (!isNaN(idx) && _draftCustomerSpec && Array.isArray(_draftCustomerSpec.items)) {
+      _draftCustomerSpec.items.splice(idx, 1);
+      refreshCustomerSpecModalUI();
+    }
+  });
+}
+
 function updatePartnerProductsUI() {
   var pType = document.getElementById("pType").value;
   var grp = document.getElementById("pProductsGroup");
@@ -2760,18 +3027,23 @@ function updatePartnerProductsUI() {
   if (pType === "Поставщик") {
     grp.classList.remove("hidden");
     if (statsGrp) statsGrp.classList.remove("hidden");
+    var _sg1 = document.getElementById("pCustomerSpecGroup"); if (_sg1) _sg1.classList.add("hidden");
     lbl.textContent = "Перечень поставляемой продукции";
     inp.placeholder = "Например: Аккумуляторы Li-Ion 18650, платы BMS, светодиоды, припой...";
   } else if (pType === "Подрядчик") {
     grp.classList.remove("hidden");
     if (statsGrp) statsGrp.classList.remove("hidden");
+    var _sg2 = document.getElementById("pCustomerSpecGroup"); if (_sg2) _sg2.classList.add("hidden");
     lbl.textContent = "Перечень изготавливаемой продукции";
     inp.placeholder = "Например: Сборка блоков БПА-12В, пайка модулей ИК-850, фрезеровка корпусов...";
   } else {
     grp.classList.remove("hidden");
     if (statsGrp) statsGrp.classList.add("hidden");
+    var specGrp = document.getElementById("pCustomerSpecGroup");
+    if (specGrp) specGrp.classList.remove("hidden");
     lbl.textContent = "Закупаемая продукция / Специфика заказов";
-    inp.placeholder = "Например: Комплекты «Автономный свет», мишени...";
+    inp.placeholder = "Например: СЛИБ-177, комплекты мишеней...";
+    refreshCustomerSpecModalUI();
   }
 }
 
@@ -2788,6 +3060,9 @@ function openPartnerModal(editId) {
     document.getElementById("pContact").value = p.contact || "";
     document.getElementById("pProducts").value = p.products || "";
     document.getElementById("pNote").value = p.note || "";
+    _draftCustomerSpec = (p.spec && Array.isArray(p.spec.items))
+      ? { fileName: p.spec.fileName || "", uploadedAt: p.spec.uploadedAt || "", items: p.spec.items.map(function(x) { return { sku: x.sku || "", name: x.name || "", qty: Number(x.qty) || 0 }; }) }
+      : { fileName: "", uploadedAt: "", items: [] };
     var _poList = document.getElementById("pOrderItemsList");
     if (_poList) {
       _poList.innerHTML = "";
@@ -2807,6 +3082,7 @@ function openPartnerModal(editId) {
     document.getElementById("pContact").value = "";
     document.getElementById("pProducts").value = "";
     document.getElementById("pNote").value = "";
+    _draftCustomerSpec = { fileName: "", uploadedAt: "", items: [] };
     var _poListNew = document.getElementById("pOrderItemsList");
     if (_poListNew) {
       _poListNew.innerHTML = "";
@@ -3114,6 +3390,23 @@ document.getElementById("partnerList").addEventListener("click", function(e) {
     return;
   }
 
+  var calcBtn = e.target.closest("[data-calc-spec]");
+  if (calcBtn) {
+    var cid = calcBtn.getAttribute("data-calc-spec");
+    var cp = state.partners.find(function(x) { return x.id === cid; });
+    if (cp && cp.spec && Array.isArray(cp.spec.items)) {
+      var calcRes = calculateEquipmentForSpec(cp.spec.items);
+      var lines = calcRes.rows.map(function(r) {
+        return r.sku + " — " + r.name + ": нужно " + r.need + ", есть " + r.have + (r.deficit > 0 ? ", ДОЗАКУПИТЬ " + r.deficit : " (ОК)");
+      });
+      if (calcRes.unmatchedSpec.length > 0) {
+        lines.push("Не найдены на складе: " + calcRes.unmatchedSpec.map(function(u) { return u.sku || u.name; }).join(", "));
+      }
+      alert("Расчёт оборудования для «" + cp.name + "»:\n\n" + lines.join("\n"));
+    }
+    return;
+  }
+
   var editBtn = e.target.closest("[data-edit-partner]");
   if (editBtn) return openPartnerModal(editBtn.getAttribute("data-edit-partner"));
 
@@ -3311,6 +3604,9 @@ document.getElementById("btnSavePartner").addEventListener("click", function() {
   var products = document.getElementById("pProducts").value.trim();
   var note = document.getElementById("pNote").value.trim();
   var orderItems = (type === "Поставщик" || type === "Подрядчик") ? readPartnerOrderItemsFromModal() : [];
+  var specObj = (type === "Заказчик" && _draftCustomerSpec && Array.isArray(_draftCustomerSpec.items) && _draftCustomerSpec.items.length > 0)
+    ? { fileName: _draftCustomerSpec.fileName || "", uploadedAt: _draftCustomerSpec.uploadedAt || "", items: _draftCustomerSpec.items.slice() }
+    : null;
   if (!name) return alert("Укажите наименование контрагента");
 
   if (editId) {
@@ -3323,7 +3619,8 @@ document.getElementById("btnSavePartner").addEventListener("click", function() {
         contact: contact,
         products: products,
         note: note,
-        orderItems: orderItems
+        orderItems: orderItems,
+        spec: specObj
       };
     }
   } else {
@@ -3334,7 +3631,8 @@ document.getElementById("btnSavePartner").addEventListener("click", function() {
       contact: contact,
       products: products,
       note: note,
-      orderItems: orderItems
+      orderItems: orderItems,
+      spec: specObj
     });
   }
   saveState();
