@@ -9,7 +9,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon.svg">
-<title>СкладПро v10.10-safe — Мультисклад, КД-импорт и контрагенты</title>
+<title>СкладПро v10.11-safe — Мультисклад, КД-импорт и контрагенты</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -208,7 +208,7 @@
 <header>
   <div class="header-top">
     <div>
-      <h1>СкладПро v10.10-safe</h1>
+      <h1>СкладПро v10.11-safe</h1>
       <span class="sub" id="storageStatus">Офлайн-режим готов</span>
     </div>
     <div class="header-btns">
@@ -553,6 +553,19 @@
     <div class="form-group" id="pProductsGroup">
       <label id="pProductsLabel">Перечень поставляемой продукции</label>
       <textarea id="pProducts" rows="3" placeholder="Например: Аккумуляторы Li-Ion 18650, платы BMS 3S, разъемы XT60..."></textarea>
+    </div>
+    <div class="form-group hidden" id="pOrderStatsGroup" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px;">
+      <label style="margin-bottom:8px; display:block; font-weight:600; color:#334155;">Контроль поставок (шт.)</label>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div>
+          <label for="pOrderedQty" style="font-size:12px; color:#64748b;">Заказано</label>
+          <input type="number" id="pOrderedQty" min="0" step="1" value="0" placeholder="0">
+        </div>
+        <div>
+          <label for="pDeliveredQty" style="font-size:12px; color:#64748b;">Поставлено</label>
+          <input type="number" id="pDeliveredQty" min="0" step="1" value="0" placeholder="0">
+        </div>
+      </div>
     </div>
     <div class="form-group">
       <label>Примечание / Условия работы</label>
@@ -1264,7 +1277,33 @@ function renderPartners() {
       var prodTitle = p.type === "Подрядчик" ? "Изготавливаемая продукция:" : (p.type === "Поставщик" ? "Поставляемая продукция:" : "Продукция:");
       productsHtml = '<div class="bom-preview" style="margin-top:6px;"><b>' + prodTitle + '</b> ' + escAttr(p.products) + '</div>';
     }
-    var noteHtml = p.note ? '<div style="font-size:12px; color:var(--muted);">📝 ' + escAttr(p.note) + '</div>' : '';
+    var orderStatsHtml = "";
+    if (p.type === "Поставщик" || p.type === "Подрядчик") {
+      var ord = Math.max(0, Number(p.orderedQty) || 0);
+      var del = Math.max(0, Number(p.deliveredQty) || 0);
+      var rem = Math.max(0, ord - del);
+      var pct = ord > 0 ? Math.min(100, Math.round((del / ord) * 100)) : 0;
+      var remColor = rem > 0 ? "#b45309" : "#15803d";
+      var barColor = rem === 0 && ord > 0 ? "#16a34a" : "#2563eb";
+      orderStatsHtml =
+        '<div style="margin-top:8px; padding:8px 10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; font-size:12px;">' +
+          '<div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">' +
+            '<span>Заказано: <b>' + ord + '</b> шт.</span>' +
+            '<span>Поставлено: <b>' + del + '</b> шт.</span>' +
+            '<span style="color:' + remColor + ';">Остаток: <b>' + rem + '</b> шт.</span>' +
+          '</div>' +
+          (ord > 0
+            ? '<div style="margin-top:6px; height:6px; background:#e2e8f0; border-radius:99px; overflow:hidden;">' +
+                '<div style="height:100%; width:' + pct + '%; background:' + barColor + ';"></div>' +
+              '</div>'
+            : '') +
+          '<div style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap;">' +
+            '<button type="button" class="btn-op" style="font-size:11px; padding:3px 8px;" data-partner-add-order="' + escAttr(p.id) + '">+ Заказ</button>' +
+            '<button type="button" class="btn-op" style="font-size:11px; padding:3px 8px;" data-partner-add-delivery="' + escAttr(p.id) + '">+ Поставка</button>' +
+          '</div>' +
+        '</div>';
+    }
+    var noteHtml = p.note ? '<div style="font-size:12px; color:var(--muted); margin-top:6px;">📝 ' + escAttr(p.note) + '</div>' : '';
     var card = document.createElement("div");
     card.className = "item-card";
     card.innerHTML =
@@ -1283,6 +1322,7 @@ function renderPartners() {
           '<span>📞 ' + escAttr(p.contact || "Контакт не указан") + '</span>' +
         '</div>' +
         productsHtml +
+        orderStatsHtml +
       '</div>' +
       noteHtml;
     list.appendChild(card);
@@ -2532,16 +2572,20 @@ function updatePartnerProductsUI() {
   var grp = document.getElementById("pProductsGroup");
   var lbl = document.getElementById("pProductsLabel");
   var inp = document.getElementById("pProducts");
+  var statsGrp = document.getElementById("pOrderStatsGroup");
   if (pType === "Поставщик") {
     grp.classList.remove("hidden");
+    if (statsGrp) statsGrp.classList.remove("hidden");
     lbl.textContent = "Перечень поставляемой продукции";
     inp.placeholder = "Например: Аккумуляторы Li-Ion 18650, платы BMS, светодиоды, припой...";
   } else if (pType === "Подрядчик") {
     grp.classList.remove("hidden");
+    if (statsGrp) statsGrp.classList.remove("hidden");
     lbl.textContent = "Перечень изготавливаемой продукции";
     inp.placeholder = "Например: Сборка блоков БПА-12В, пайка модулей ИК-850, фрезеровка корпусов...";
   } else {
     grp.classList.remove("hidden");
+    if (statsGrp) statsGrp.classList.add("hidden");
     lbl.textContent = "Закупаемая продукция / Специфика заказов";
     inp.placeholder = "Например: Комплекты «Автономный свет», мишени...";
   }
@@ -2560,6 +2604,8 @@ function openPartnerModal(editId) {
     document.getElementById("pContact").value = p.contact || "";
     document.getElementById("pProducts").value = p.products || "";
     document.getElementById("pNote").value = p.note || "";
+    document.getElementById("pOrderedQty").value = Math.max(0, Number(p.orderedQty) || 0);
+    document.getElementById("pDeliveredQty").value = Math.max(0, Number(p.deliveredQty) || 0);
   } else {
     document.getElementById("partnerModalTitle").textContent = "Новый контрагент";
     document.getElementById("editPartnerId").value = "";
@@ -2569,6 +2615,8 @@ function openPartnerModal(editId) {
     document.getElementById("pContact").value = "";
     document.getElementById("pProducts").value = "";
     document.getElementById("pNote").value = "";
+    document.getElementById("pOrderedQty").value = 0;
+    document.getElementById("pDeliveredQty").value = 0;
   }
   updatePartnerProductsUI();
   document.getElementById("partnerModal").classList.add("open");
@@ -2830,6 +2878,42 @@ document.getElementById("shipList").addEventListener("click", function(e) {
 });
 
 document.getElementById("partnerList").addEventListener("click", function(e) {
+  var addOrderBtn = e.target.closest("[data-partner-add-order]");
+  if (addOrderBtn) {
+    var ordId = addOrderBtn.getAttribute("data-partner-add-order");
+    var ordP = state.partners.find(function(x) { return x.id === ordId; });
+    if (ordP) {
+      var ordRaw = prompt("Сколько шт. дозаказать у «" + ordP.name + "»?", "1");
+      if (ordRaw === null) return;
+      var ordDelta = parseInt(ordRaw, 10);
+      if (!isNaN(ordDelta) && ordDelta > 0) {
+        if (typeof pushUndoSnapshot === "function") pushUndoSnapshot("Заказ контрагенту: " + ordP.name);
+        ordP.orderedQty = (Math.max(0, Number(ordP.orderedQty) || 0)) + ordDelta;
+        saveState();
+        renderPartners();
+      }
+    }
+    return;
+  }
+
+  var addDelBtn = e.target.closest("[data-partner-add-delivery]");
+  if (addDelBtn) {
+    var delId = addDelBtn.getAttribute("data-partner-add-delivery");
+    var delP = state.partners.find(function(x) { return x.id === delId; });
+    if (delP) {
+      var delRaw = prompt("Сколько шт. поставлено от «" + delP.name + "»?", "1");
+      if (delRaw === null) return;
+      var delDelta = parseInt(delRaw, 10);
+      if (!isNaN(delDelta) && delDelta > 0) {
+        if (typeof pushUndoSnapshot === "function") pushUndoSnapshot("Поставка от контрагента: " + delP.name);
+        delP.deliveredQty = (Math.max(0, Number(delP.deliveredQty) || 0)) + delDelta;
+        saveState();
+        renderPartners();
+      }
+    }
+    return;
+  }
+
   var editBtn = e.target.closest("[data-edit-partner]");
   if (editBtn) return openPartnerModal(editBtn.getAttribute("data-edit-partner"));
 
@@ -3026,13 +3110,35 @@ document.getElementById("btnSavePartner").addEventListener("click", function() {
   var contact = document.getElementById("pContact").value.trim();
   var products = document.getElementById("pProducts").value.trim();
   var note = document.getElementById("pNote").value.trim();
+  var orderedQty = (type === "Поставщик" || type === "Подрядчик") ? Math.max(0, parseInt(document.getElementById("pOrderedQty").value, 10) || 0) : 0;
+  var deliveredQty = (type === "Поставщик" || type === "Подрядчик") ? Math.max(0, parseInt(document.getElementById("pDeliveredQty").value, 10) || 0) : 0;
   if (!name) return alert("Укажите наименование контрагента");
 
   if (editId) {
     var idx = state.partners.findIndex(function(p) { return p.id === editId; });
-    if (idx !== -1) state.partners[idx] = { id: editId, type: type, name: name, contact: contact, products: products, note: note };
+    if (idx !== -1) {
+      state.partners[idx] = {
+        id: editId,
+        type: type,
+        name: name,
+        contact: contact,
+        products: products,
+        note: note,
+        orderedQty: orderedQty,
+        deliveredQty: deliveredQty
+      };
+    }
   } else {
-    state.partners.push({ id: "PRT-" + Date.now(), type: type, name: name, contact: contact, products: products, note: note });
+    state.partners.push({
+      id: "PRT-" + Date.now(),
+      type: type,
+      name: name,
+      contact: contact,
+      products: products,
+      note: note,
+      orderedQty: orderedQty,
+      deliveredQty: deliveredQty
+    });
   }
   saveState();
   renderPartners();
