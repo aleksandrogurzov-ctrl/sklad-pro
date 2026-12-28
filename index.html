@@ -9,7 +9,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon.svg">
-<title>СкладПро v10.12-safe — Мультисклад, КД-импорт и контрагенты</title>
+<title>СкладПро v10.13-safe — Мультисклад, КД-импорт и контрагенты</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -208,7 +208,7 @@
 <header>
   <div class="header-top">
     <div>
-      <h1>СкладПро v10.12-safe</h1>
+      <h1>СкладПро v10.13-safe</h1>
       <span class="sub" id="storageStatus">Офлайн-режим готов</span>
     </div>
     <div class="header-btns">
@@ -555,10 +555,14 @@
       <textarea id="pProducts" rows="3" placeholder="Например: Аккумуляторы Li-Ion 18650, платы BMS 3S, разъемы XT60..."></textarea>
     </div>
     <div class="form-group hidden" id="pOrderStatsGroup" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
         <label style="margin:0; font-weight:600; color:#334155;">Контроль поставок по позициям</label>
-        <button type="button" id="btnAddPartnerOrderItem" class="btn-op" style="font-size:11px; padding:4px 8px; background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd;">+ Позиция</button>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" id="btnPullPartnerProducts" class="btn-op" style="font-size:11px; padding:4px 8px; background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0;" title="Добавить новые строки из поля «Перечень продукции»">⬇ Подтянуть из перечня</button>
+          <button type="button" id="btnAddPartnerOrderItem" class="btn-op" style="font-size:11px; padding:4px 8px; background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd;">+ Позиция</button>
+        </div>
       </div>
+      <datalist id="partnerProductSuggestions"></datalist>
       <div id="pOrderItemsList" style="display:flex; flex-direction:column; gap:8px;"></div>
       <div style="font-size:11px; color:#64748b; margin-top:6px;">
         У каждой позиции свои счётчики «Заказано» и «Поставлено» (в шт.). Остаток считается автоматически.
@@ -2602,7 +2606,7 @@ function addPartnerOrderItemRow(data) {
   row.className = "p-order-item-row";
   row.style.cssText = "display:grid; grid-template-columns:1fr 78px 78px 30px; gap:6px; align-items:center;";
   row.innerHTML =
-    '<input type="text" class="po-name" placeholder="Название / SKU позиции" value="' + escAttr(nameVal) + '" style="font-size:12px; padding:6px 8px;">' +
+    '<input type="text" class="po-name" list="partnerProductSuggestions" placeholder="Название / SKU позиции" value="' + escAttr(nameVal) + '" style="font-size:12px; padding:6px 8px;">' +
     '<input type="number" class="po-ordered" min="0" step="1" title="Заказано (шт.)" placeholder="Заказ" value="' + ordVal + '" style="font-size:12px; padding:6px 6px;">' +
     '<input type="number" class="po-delivered" min="0" step="1" title="Поставлено (шт.)" placeholder="Пост." value="' + delVal + '" style="font-size:12px; padding:6px 6px;">' +
     '<button type="button" class="btn-op btn-del po-del" title="Удалить позицию" style="padding:4px 6px; font-size:12px;">✕</button>';
@@ -2624,6 +2628,120 @@ function readPartnerOrderItemsFromModal() {
     }
   });
   return items;
+}
+
+function parsePartnerProductsText(rawText) {
+  if (!rawText) return [];
+  var text = String(rawText).replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim();
+  if (!text) return [];
+  var lines = text.split(/[\n;]+/).map(function(s) {
+    return s.replace(/^[\s•\-–—*]+/, "").trim();
+  }).filter(Boolean);
+  var out = [];
+  if (lines.length === 1 && lines[0].indexOf(",") !== -1) {
+    // Single line: split by commas
+    lines[0].split(",").forEach(function(part) {
+      var clean = part.replace(/^[\s•\-–—*]+/, "").trim();
+      if (clean) out.push(clean);
+    });
+  } else {
+    out = lines;
+  }
+  // Deduplicate case-insensitively while preserving order
+  var seen = {};
+  return out.filter(function(item) {
+    var key = item.toLowerCase();
+    if (seen[key]) return false;
+    seen[key] = true;
+    return true;
+  });
+}
+
+function refreshPartnerProductSuggestions() {
+  var dl = document.getElementById("partnerProductSuggestions");
+  if (!dl) return;
+  var options = [];
+  var seen = {};
+  function pushOpt(val, label) {
+    var v = String(val || "").trim();
+    if (!v) return;
+    var k = v.toLowerCase();
+    if (seen[k]) return;
+    seen[k] = true;
+    options.push('<option value="' + escAttr(v) + '">' + (label ? escAttr(label) : "") + '</option>');
+  }
+
+  // 1. From partner's "Перечень продукции" textarea
+  var pProdEl = document.getElementById("pProducts");
+  if (pProdEl && pProdEl.value) {
+    parsePartnerProductsText(pProdEl.value).forEach(function(name) {
+      pushOpt(name, "Из перечня контрагента");
+    });
+  }
+
+  // 2. From active warehouse catalog (wh.items)
+  var wh = (typeof getActiveWh === "function") ? getActiveWh() : null;
+  if (wh && Array.isArray(wh.items)) {
+    wh.items.forEach(function(it) {
+      if (!it) return;
+      var label = it.sku ? (it.sku + " — склад") : "Склад";
+      if (it.name) pushOpt(it.name, label);
+    });
+  }
+
+  dl.innerHTML = options.join("");
+}
+
+function pullPartnerProductsIntoOrderItems() {
+  var pProdEl = document.getElementById("pProducts");
+  var raw = pProdEl ? pProdEl.value : "";
+  var parsed = parsePartnerProductsText(raw);
+  if (parsed.length === 0) {
+    alert("Сначала заполните поле «Перечень продукции» (по одной позиции на строку, через «;» или запятую).");
+    return;
+  }
+
+  var existing = readPartnerOrderItemsFromModal();
+  var existingKeys = {};
+  existing.forEach(function(it) {
+    if (it && it.name) existingKeys[it.name.trim().toLowerCase()] = true;
+  });
+
+  // Remove completely empty placeholder row before pulling if it's the only one
+  var list = document.getElementById("pOrderItemsList");
+  if (list) {
+    var rows = list.querySelectorAll(".p-order-item-row");
+    if (rows.length === 1) {
+      var n0 = (rows[0].querySelector(".po-name").value || "").trim();
+      var o0 = parseInt(rows[0].querySelector(".po-ordered").value, 10) || 0;
+      var d0 = parseInt(rows[0].querySelector(".po-delivered").value, 10) || 0;
+      if (!n0 && o0 === 0 && d0 === 0) rows[0].remove();
+    }
+  }
+
+  var added = 0;
+  parsed.forEach(function(name) {
+    var key = name.trim().toLowerCase();
+    if (existingKeys[key]) return;
+    existingKeys[key] = true;
+    addPartnerOrderItemRow({ name: name, ordered: 0, delivered: 0 });
+    added++;
+  });
+
+  refreshPartnerProductSuggestions();
+  if (added === 0) {
+    alert("Все позиции из перечня уже добавлены в список контроля поставок.");
+  }
+}
+
+var _btnPullPO = document.getElementById("btnPullPartnerProducts");
+if (_btnPullPO) {
+  _btnPullPO.addEventListener("click", pullPartnerProductsIntoOrderItems);
+}
+
+var _pProductsInput = document.getElementById("pProducts");
+if (_pProductsInput) {
+  _pProductsInput.addEventListener("input", refreshPartnerProductSuggestions);
 }
 
 var _btnAddPO = document.getElementById("btnAddPartnerOrderItem");
@@ -2696,6 +2814,7 @@ function openPartnerModal(editId) {
     }
   }
   updatePartnerProductsUI();
+  refreshPartnerProductSuggestions();
   document.getElementById("partnerModal").classList.add("open");
 }
 
