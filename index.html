@@ -9,7 +9,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon.svg">
-<title>СкладПро v10.15-safe — Мультисклад, КД-импорт и контрагенты</title>
+<title>СкладПро v10.16-safe — Мультисклад, КД-импорт и контрагенты</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -208,7 +208,7 @@
 <header>
   <div class="header-top">
     <div>
-      <h1>СкладПро v10.15-safe</h1>
+      <h1>СкладПро v10.16-safe</h1>
       <span class="sub" id="storageStatus">Офлайн-режим готов</span>
     </div>
     <div class="header-btns">
@@ -638,6 +638,16 @@
           <input type="file" id="inp1cReconcile" accept=".json,.csv,.txt" style="display:none;">
         </label>
         <div id="ex1cReportBox" style="display:none; font-size:11px; color:#0f172a; background:#ffffff; border:1px solid #e2e8f0; border-radius:6px; padding:8px; max-height:160px; overflow:auto; white-space:pre-wrap;"></div>
+        <div style="border-top:1px dashed #cbd5e1; margin:4px 0 2px; padding-top:8px; display:flex; flex-direction:column; gap:6px;">
+          <div style="font-size:12px; font-weight:700; color:#0f172a;">🖨 Складские документы и карточки (печать / PDF)</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+            <button type="button" class="btn-cancel" id="btnDocStockCard" style="font-size:11px; padding:7px 8px;">📋 Карточка склада</button>
+            <button type="button" class="btn-cancel" id="btnDocReceiptAct" style="font-size:11px; padding:7px 8px;">📥 Акт приёма</button>
+            <button type="button" class="btn-cancel" id="btnDocWriteoffAct" style="font-size:11px; padding:7px 8px;">📤 Акт списания</button>
+            <button type="button" class="btn-cancel" id="btnDocInventoryAct" style="font-size:11px; padding:7px 8px;">✅ Инвентаризация</button>
+          </div>
+          <button type="button" class="btn-cancel" id="btnDocOperationsCsv" style="font-size:11px; padding:6px 8px;">📄 Выгрузить карточки операций (.csv)</button>
+        </div>
       </div>
       <button type="button" class="btn-cancel" id="btnExpJson">💾 Сохранить полную копию всех складов (.json)</button>
       <label class="btn-cancel" style="text-align:center; cursor:pointer;">
@@ -3928,7 +3938,7 @@ renderStock();
     return {
       schemaVersion: "skladpro-1c-exchange/1.0",
       exportedAt: (typeof getNowStrV105 === "function") ? getNowStrV105() : new Date().toISOString(),
-      sourceApp: "СкладПро v10.15-safe",
+      sourceApp: "СкладПро v10.16-safe",
       responsibilitySplit: {
         skladPro: ["Сборка комплектов", "Пулы CELL-18500 / CELL-CR123", "Спецификации КД и заказчиков", "Оперативный контроль заказов поставщикам"],
         accountingSystem: ["Регламентные остатки и инвентаризация", "Партии, серии и себестоимость", "Бухучёт, НДС и закрытие периода", "Первичные документы"]
@@ -4046,6 +4056,250 @@ renderStock();
       e.target.value = "";
     });
   }
+})();
+
+
+
+// === v10.16-safe: Printable Warehouse Documents (Stock Card, Receipt Act, Write-off Act, Inventory Act) ===
+(function() {
+  function escDoc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function fmtMoney(n) {
+    var v = Number(n) || 0;
+    return v.toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function openPrintDoc(title, bodyHtml) {
+    var w = window.open("", "_blank", "width=960,height=720");
+    if (!w) {
+      alert("Браузер заблокировал окно печати. Разрешите всплывающие окна для этого сайта.");
+      return;
+    }
+    var docHtml =
+      '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">' +
+      '<title>' + escDoc(title) + '</title>' +
+      '<style>' +
+        'body{font-family:Arial,sans-serif;font-size:12px;color:#111;margin:20px;}' +
+        'h1{font-size:18px;margin:0 0 6px;}' +
+        '.meta{font-size:12px;color:#444;margin-bottom:14px;line-height:1.5;}' +
+        'table{width:100%;border-collapse:collapse;margin-top:8px;}' +
+        'th,td{border:1px solid #333;padding:5px 7px;text-align:left;vertical-align:top;}' +
+        'th{background:#f1f5f9;font-weight:700;}' +
+        '.num{text-align:right;white-space:nowrap;}' +
+        '.signs{margin-top:26px;display:flex;justify-content:space-between;gap:24px;}' +
+        '.sign-box{flex:1;border-top:1px solid #333;padding-top:4px;font-size:11px;color:#333;}' +
+        '.no-print{margin-bottom:14px;}' +
+        '@media print{.no-print{display:none;}body{margin:10px;}}' +
+      '</style></head><body>' +
+      '<div class="no-print">' +
+        '<button onclick="window.print()" style="padding:7px 14px;font-size:13px;cursor:pointer;">🖨 Печать / Сохранить в PDF</button>' +
+      '</div>' +
+      bodyHtml +
+      '</body></html>';
+    w.document.open();
+    w.document.write(docHtml);
+    w.document.close();
+  }
+
+  function getDocDateStr() {
+    if (typeof getNowStrV105 === "function") return getNowStrV105();
+    return new Date().toISOString().slice(0, 16).replace("T", " ");
+  }
+
+  function renderStockCardDoc() {
+    var wh = (typeof getActiveWh === "function") ? getActiveWh() : null;
+    if (!wh) return;
+    var items = wh.items || [];
+    var query = prompt("Введите артикул (SKU) или часть названия для карточки склада (оставьте пустым для общей карточки склада):", "");
+    if (query === null) return;
+    query = query.trim().toLowerCase();
+
+    var matchedItem = null;
+    if (query) {
+      matchedItem = items.find(function(it) {
+        return String(it.sku || "").toLowerCase() === query ||
+               String(it.sku || "").toLowerCase().indexOf(query) !== -1 ||
+               String(it.name || "").toLowerCase().indexOf(query) !== -1;
+      });
+    }
+
+    var ts = getDocDateStr();
+    if (matchedItem) {
+      var skuUp = String(matchedItem.sku || "").toUpperCase();
+      var logs = (wh.logs || []).filter(function(lg) {
+        return String(lg.sku || "").toUpperCase() === skuUp;
+      });
+      var rows = logs.map(function(lg, idx) {
+        return '<tr>' +
+          '<td class="num">' + (idx + 1) + '</td>' +
+          '<td>' + escDoc(lg.ts || "") + '</td>' +
+          '<td>' + escDoc(lg.type || "") + '</td>' +
+          '<td class="num">' + (Number(lg.qty) || 0) + '</td>' +
+          '<td>' + escDoc(lg.partner || "") + '</td>' +
+          '<td>' + escDoc(lg.note || "") + '</td>' +
+        '</tr>';
+      }).join("");
+      var body =
+        '<h1>Карточка складского учёта (аналог М-17)</h1>' +
+        '<div class="meta">' +
+          '<b>Склад:</b> ' + escDoc(wh.name) + '<br>' +
+          '<b>Артикул (SKU):</b> ' + escDoc(matchedItem.sku) + ' • <b>Наименование:</b> ' + escDoc(matchedItem.name) + '<br>' +
+          '<b>Категория:</b> ' + escDoc(matchedItem.cat || "—") + ' • <b>Текущий остаток:</b> ' + (Number(matchedItem.qty) || 0) + ' шт. • <b>Цена:</b> ' + fmtMoney(matchedItem.price) + ' ₽<br>' +
+          '<b>Сформировано:</b> ' + escDoc(ts) +
+        '</div>' +
+        '<table><thead><tr><th>№</th><th>Дата</th><th>Операция</th><th>Кол-во</th><th>Контрагент / Источник</th><th>Примечание</th></tr></thead>' +
+        '<tbody>' + (rows || '<tr><td colspan="6" style="text-align:center;color:#666;">Движений в журнале не найдено</td></tr>') + '</tbody></table>' +
+        '<div class="signs"><div class="sign-box">Кладовщик / МОЛ (подпись, ФИО)</div><div class="sign-box">Проверил (подпись, ФИО)</div></div>';
+      openPrintDoc("Карточка склада " + matchedItem.sku, body);
+    } else {
+      var totalSum = 0;
+      var sRows = items.map(function(it, idx) {
+        var q = Number(it.qty) || 0;
+        var p = Number(it.price) || 0;
+        var s = q * p;
+        totalSum += s;
+        return '<tr>' +
+          '<td class="num">' + (idx + 1) + '</td>' +
+          '<td>' + escDoc(it.sku || "") + '</td>' +
+          '<td>' + escDoc(it.name || "") + '</td>' +
+          '<td>' + escDoc(it.cat || "") + '</td>' +
+          '<td class="num">' + q + '</td>' +
+          '<td class="num">' + fmtMoney(p) + '</td>' +
+          '<td class="num">' + fmtMoney(s) + '</td>' +
+        '</tr>';
+      }).join("");
+      var bodyAll =
+        '<h1>Сводная карточка склада</h1>' +
+        '<div class="meta">' +
+          '<b>Склад:</b> ' + escDoc(wh.name) + ' • <b>Позиций:</b> ' + items.length + ' • <b>Общая сумма:</b> ' + fmtMoney(totalSum) + ' ₽<br>' +
+          '<b>Сформировано:</b> ' + escDoc(ts) +
+        '</div>' +
+        '<table><thead><tr><th>№</th><th>SKU</th><th>Наименование</th><th>Категория</th><th>Остаток</th><th>Цена, ₽</th><th>Сумма, ₽</th></tr></thead>' +
+        '<tbody>' + sRows + '</tbody></table>' +
+        '<div class="signs"><div class="sign-box">Кладовщик / МОЛ (подпись, ФИО)</div><div class="sign-box">Руководитель (подпись, ФИО)</div></div>';
+      openPrintDoc("Сводная карточка склада " + wh.name, bodyAll);
+    }
+  }
+
+  function renderLogActDoc(title, filterRegex, emptyMsg) {
+    var wh = (typeof getActiveWh === "function") ? getActiveWh() : null;
+    if (!wh) return;
+    var logs = (wh.logs || []).filter(function(lg) {
+      return filterRegex.test(String(lg.type || ""));
+    });
+    var ts = getDocDateStr();
+    var actNo = "АКТ-" + new Date().toISOString().slice(0, 10).replace(/-/g, "");
+    var rows = logs.map(function(lg, idx) {
+      return '<tr>' +
+        '<td class="num">' + (idx + 1) + '</td>' +
+        '<td>' + escDoc(lg.ts || "") + '</td>' +
+        '<td>' + escDoc(lg.sku || "") + '</td>' +
+        '<td>' + escDoc(lg.name || "") + '</td>' +
+        '<td>' + escDoc(lg.type || "") + '</td>' +
+        '<td class="num">' + (Number(lg.qty) || 0) + '</td>' +
+        '<td>' + escDoc(lg.partner || "") + '</td>' +
+        '<td>' + escDoc(lg.note || "") + '</td>' +
+      '</tr>';
+    }).join("");
+    var body =
+      '<h1>' + escDoc(title) + ' № ' + escDoc(actNo) + '</h1>' +
+      '<div class="meta">' +
+        '<b>Склад:</b> ' + escDoc(wh.name) + ' • <b>Строк:</b> ' + logs.length + '<br>' +
+        '<b>Дата формирования:</b> ' + escDoc(ts) +
+      '</div>' +
+      '<table><thead><tr><th>№</th><th>Дата</th><th>SKU</th><th>Наименование</th><th>Тип</th><th>Кол-во</th><th>Контрагент</th><th>Примечание</th></tr></thead>' +
+      '<tbody>' + (rows || '<tr><td colspan="8" style="text-align:center;color:#666;">' + escDoc(emptyMsg) + '</td></tr>') + '</tbody></table>' +
+      '<div class="signs"><div class="sign-box">Сдал (подпись, ФИО)</div><div class="sign-box">Принял / МОЛ (подпись, ФИО)</div><div class="sign-box">Утвердил (подпись, ФИО)</div></div>';
+    openPrintDoc(title + " " + actNo, body);
+  }
+
+  function renderInventoryActDoc() {
+    var wh = (typeof getActiveWh === "function") ? getActiveWh() : null;
+    if (!wh) return;
+    var items = wh.items || [];
+    var ts = getDocDateStr();
+    var actNo = "ИНВ-" + new Date().toISOString().slice(0, 10).replace(/-/g, "");
+    var rows = items.map(function(it, idx) {
+      return '<tr>' +
+        '<td class="num">' + (idx + 1) + '</td>' +
+        '<td>' + escDoc(it.sku || "") + '</td>' +
+        '<td>' + escDoc(it.name || "") + '</td>' +
+        '<td class="num">' + (Number(it.qty) || 0) + '</td>' +
+        '<td style="width:70px;"></td>' +
+        '<td style="width:70px;"></td>' +
+        '<td style="width:120px;"></td>' +
+      '</tr>';
+    }).join("");
+    var body =
+      '<h1>Акт инвентаризации склада № ' + escDoc(actNo) + '</h1>' +
+      '<div class="meta">' +
+        '<b>Склад:</b> ' + escDoc(wh.name) + ' • <b>Позиций к пересчёту:</b> ' + items.length + '<br>' +
+        '<b>Дата формирования:</b> ' + escDoc(ts) +
+      '</div>' +
+      '<table><thead><tr><th>№</th><th>SKU</th><th>Наименование</th><th>По учёту</th><th>Факт</th><th>Откл.</th><th>Примечание</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table>' +
+      '<div class="signs"><div class="sign-box">Председатель комиссии</div><div class="sign-box">Член комиссии</div><div class="sign-box">МОЛ (подпись, ФИО)</div></div>';
+    openPrintDoc("Акт инвентаризации " + actNo, body);
+  }
+
+  function exportOperationsCsv() {
+    var wh = (typeof getActiveWh === "function") ? getActiveWh() : null;
+    if (!wh) return;
+    var header = ["Дата", "Склад", "Тип операции", "SKU", "Наименование", "Количество", "Контрагент", "Примечание"];
+    var lines = [header.join(";")];
+    (wh.logs || []).forEach(function(lg) {
+      var row = [
+        lg.ts || "",
+        wh.name || "",
+        lg.type || "",
+        lg.sku || "",
+        lg.name || "",
+        Number(lg.qty) || 0,
+        lg.partner || "",
+        lg.note || ""
+      ].map(function(v) {
+        return '"' + String(v).replace(/"/g, '""').replace(/\r?\n/g, " ") + '"';
+      });
+      lines.push(row.join(";"));
+    });
+    var csv = "\uFEFF" + lines.join("\r\n");
+    var blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "SkladPro_Operations_" + new Date().toISOString().slice(0, 10) + ".csv";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function() {
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 200);
+  }
+
+  var bCard = document.getElementById("btnDocStockCard");
+  if (bCard) bCard.addEventListener("click", renderStockCardDoc);
+
+  var bRec = document.getElementById("btnDocReceiptAct");
+  if (bRec) bRec.addEventListener("click", function() {
+    renderLogActDoc("Акт приёма-передачи (приход)", /приход|приём|поступл|постав|импорт/i, "Операций прихода в журнале не найдено");
+  });
+
+  var bWri = document.getElementById("btnDocWriteoffAct");
+  if (bWri) bWri.addEventListener("click", function() {
+    renderLogActDoc("Акт списания / расхода", /списан|расход|отгруз|сборк/i, "Операций списания/расхода в журнале не найдено");
+  });
+
+  var bInv = document.getElementById("btnDocInventoryAct");
+  if (bInv) bInv.addEventListener("click", renderInventoryActDoc);
+
+  var bCsv = document.getElementById("btnDocOperationsCsv");
+  if (bCsv) bCsv.addEventListener("click", exportOperationsCsv);
 })();
 
 </script>
