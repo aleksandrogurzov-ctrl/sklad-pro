@@ -9,7 +9,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon.svg">
-<title>СкладПро v10.14-safe — Мультисклад, КД-импорт и контрагенты</title>
+<title>СкладПро v10.15-safe — Мультисклад, КД-импорт и контрагенты</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -208,7 +208,7 @@
 <header>
   <div class="header-top">
     <div>
-      <h1>СкладПро v10.14-safe</h1>
+      <h1>СкладПро v10.15-safe</h1>
       <span class="sub" id="storageStatus">Офлайн-режим готов</span>
     </div>
     <div class="header-btns">
@@ -627,6 +627,18 @@
       <button type="button" class="btn-primary" style="background:#0f766e;" id="btnExpLog">📋 Скачать Журнал операций (.csv)</button>
       <button type="button" class="btn-primary" style="background:#4338ca;" id="btnExpPartners">🤝 Скачать Контрагентов (.csv)</button>
       <button type="button" class="btn-primary" style="background:#7c3aed;" id="btnExpKdTemplate">📐 Скачать шаблон спецификации КД (.csv)</button>
+      <div style="margin-top:6px; padding:10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; display:flex; flex-direction:column; gap:6px;">
+        <div style="font-size:12px; font-weight:700; color:#0f172a;">🔄 Обмен с учётной системой (1С / ERP)</div>
+        <div style="font-size:11px; color:#64748b; line-height:1.4;">
+          Разделение зон: <b>СкладПро</b> — оперативная сборка, пулы АКБ, КД и заявки; <b>Учётная система</b> — регламентные остатки, партии, цены и бухучёт.
+        </div>
+        <button type="button" class="btn-primary" style="background:#0f766e;" id="btnExp1cPackage">📦 Выгрузить пакет обмена 1С (.json)</button>
+        <label class="btn-cancel" style="text-align:center; cursor:pointer;">
+          🔍 Сухая сверка остатков с 1С (без записи)
+          <input type="file" id="inp1cReconcile" accept=".json,.csv,.txt" style="display:none;">
+        </label>
+        <div id="ex1cReportBox" style="display:none; font-size:11px; color:#0f172a; background:#ffffff; border:1px solid #e2e8f0; border-radius:6px; padding:8px; max-height:160px; overflow:auto; white-space:pre-wrap;"></div>
+      </div>
       <button type="button" class="btn-cancel" id="btnExpJson">💾 Сохранить полную копию всех складов (.json)</button>
       <label class="btn-cancel" style="text-align:center; cursor:pointer;">
         📂 Загрузить базу из файла (.json)
@@ -3852,6 +3864,190 @@ renderStock();
     });
   }
 })();
+
+
+// === v10.15-safe: Accounting System (1C / ERP) Exchange Contract & Dry-Run Reconciliation ===
+(function() {
+  function downloadTextFileV1015(filename, content, mime) {
+    var blob = new Blob([content], { type: mime || "application/json;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function() {
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 200);
+  }
+
+  function build1cExchangePackage() {
+    var wh = (typeof getActiveWh === "function") ? getActiveWh() : null;
+    if (!wh) return null;
+    var items = (wh.items || []).map(function(it) {
+      var sku = String(it.sku || "").trim();
+      var poolTarget = (typeof resolveBomEntryToPoolSku === "function") ? resolveBomEntryToPoolSku(wh, it) : sku;
+      return {
+        sku: sku,
+        code1c: it.code1c || sku,
+        name: it.name || "",
+        cat: it.cat || "",
+        qty: Number(it.qty) || 0,
+        price: Number(it.price) || 0,
+        poolTarget: (poolTarget && poolTarget !== sku) ? poolTarget : null,
+        bomCount: Array.isArray(it.bom) ? it.bom.length : 0
+      };
+    });
+
+    var movements = (wh.logs || []).slice(0, 500).map(function(lg) {
+      return {
+        id: lg.id || "",
+        ts: lg.ts || "",
+        docType: lg.type || "",
+        sku: lg.sku || "",
+        name: lg.name || "",
+        qty: Number(lg.qty) || 0,
+        partner: lg.partner || "",
+        note: lg.note || ""
+      };
+    });
+
+    var partners = (state.partners || []).map(function(p) {
+      return {
+        id: p.id || "",
+        type: p.type || "",
+        name: p.name || "",
+        contact: p.contact || "",
+        orderItems: Array.isArray(p.orderItems) ? p.orderItems : [],
+        specFile: (p.spec && p.spec.fileName) ? p.spec.fileName : null,
+        specCount: (p.spec && Array.isArray(p.spec.items)) ? p.spec.items.length : 0
+      };
+    });
+
+    return {
+      schemaVersion: "skladpro-1c-exchange/1.0",
+      exportedAt: (typeof getNowStrV105 === "function") ? getNowStrV105() : new Date().toISOString(),
+      sourceApp: "СкладПро v10.15-safe",
+      responsibilitySplit: {
+        skladPro: ["Сборка комплектов", "Пулы CELL-18500 / CELL-CR123", "Спецификации КД и заказчиков", "Оперативный контроль заказов поставщикам"],
+        accountingSystem: ["Регламентные остатки и инвентаризация", "Партии, серии и себестоимость", "Бухучёт, НДС и закрытие периода", "Первичные документы"]
+      },
+      warehouse: { id: wh.id, name: wh.name },
+      items: items,
+      movements: movements,
+      partners: partners
+    };
+  }
+
+  function parseExternalStockRows(fileName, text) {
+    var lower = String(fileName || "").toLowerCase();
+    if (lower.endsWith(".json")) {
+      var data = JSON.parse(text);
+      var arr = Array.isArray(data) ? data : (Array.isArray(data.items) ? data.items : []);
+      return arr.map(function(r) {
+        return {
+          sku: String(r.sku || r.code1c || r.code || "").trim(),
+          name: String(r.name || "").trim(),
+          qty: Number(r.qty) || 0
+        };
+      }).filter(function(x) { return x.sku || x.name; });
+    }
+    // CSV / TXT: SKU;Name;Qty or SKU\tQty
+    var lines = String(text || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+    var out = [];
+    lines.forEach(function(line) {
+      var raw = line.trim();
+      if (!raw || /^(sku|код|артикул|наименование)/i.test(raw)) return;
+      var sep = raw.indexOf("\t") !== -1 ? "\t" : (raw.indexOf(";") !== -1 ? ";" : ",");
+      var parts = raw.split(sep).map(function(s) { return s.replace(/^["']|["']$/g, "").trim(); });
+      if (parts.length >= 3) {
+        out.push({ sku: parts[0], name: parts[1], qty: parseFloat(String(parts[2]).replace(",", ".")) || 0 });
+      } else if (parts.length === 2) {
+        out.push({ sku: parts[0], name: "", qty: parseFloat(String(parts[1]).replace(",", ".")) || 0 });
+      }
+    });
+    return out;
+  }
+
+  var btnExp = document.getElementById("btnExp1cPackage");
+  if (btnExp) {
+    btnExp.addEventListener("click", function() {
+      var pkg = build1cExchangePackage();
+      if (!pkg) return;
+      var safeWh = String(pkg.warehouse.name || "wh").replace(/[^a-zA-Z0-9а-яА-ЯёЁ_-]+/g, "_");
+      var fname = "SkladPro_1C_Exchange_" + safeWh + "_" + new Date().toISOString().slice(0, 10) + ".json";
+      downloadTextFileV1015(fname, JSON.stringify(pkg, null, 2), "application/json;charset=utf-8");
+    });
+  }
+
+  var inpRec = document.getElementById("inp1cReconcile");
+  var reportBox = document.getElementById("ex1cReportBox");
+  if (inpRec) {
+    inpRec.addEventListener("change", function(e) {
+      var f = e.target.files && e.target.files[0];
+      if (!f) return;
+      var reader = new FileReader();
+      reader.onload = function(ev) {
+        var wh = (typeof getActiveWh === "function") ? getActiveWh() : null;
+        if (!wh) return;
+        try {
+          var extRows = parseExternalStockRows(f.name, String(ev.target.result || ""));
+          var bySku = {};
+          (wh.items || []).forEach(function(it) {
+            if (it && it.sku) bySku[String(it.sku).trim().toUpperCase()] = it;
+          });
+          var diffs = [];
+          var missingInApp = [];
+          var matched = 0;
+          extRows.forEach(function(er) {
+            var key = String(er.sku || "").trim().toUpperCase();
+            if (key && typeof resolveSkuAliasV105 === "function") {
+              var aliased = resolveSkuAliasV105(key);
+              if (bySku[aliased]) key = aliased;
+            }
+            var local = key ? bySku[key] : null;
+            if (!local) {
+              missingInApp.push((er.sku || er.name) + " (1С: " + er.qty + ")");
+              return;
+            }
+            matched++;
+            var lq = Number(local.qty) || 0;
+            if (Math.abs(lq - er.qty) > 0.0001) {
+              diffs.push(local.sku + ": СкладПро=" + lq + " vs 1С=" + er.qty + " (Δ " + (lq - er.qty) + ")");
+            }
+          });
+          var msg = [
+            "Сухая сверка с «" + f.name + "» (данные НЕ изменены):",
+            "Строк в файле 1С: " + extRows.length,
+            "Сопоставлено с локальным складом: " + matched,
+            "Расхождений по количеству: " + diffs.length,
+            "Не найдено в СкладПро: " + missingInApp.length
+          ];
+          if (diffs.length > 0) {
+            msg.push("\n--- Расхождения (первые 15) ---");
+            msg = msg.concat(diffs.slice(0, 15));
+          }
+          if (missingInApp.length > 0) {
+            msg.push("\n--- Отсутствуют в СкладПро (первые 10) ---");
+            msg = msg.concat(missingInApp.slice(0, 10));
+          }
+          if (reportBox) {
+            reportBox.style.display = "block";
+            reportBox.textContent = msg.join("\n");
+          } else {
+            alert(msg.join("\n"));
+          }
+        } catch (err) {
+          alert("Ошибка сверки файла 1С: " + err.message);
+        }
+      };
+      reader.readAsText(f, "utf-8");
+      e.target.value = "";
+    });
+  }
+})();
+
 </script>
 </body>
 </html>
